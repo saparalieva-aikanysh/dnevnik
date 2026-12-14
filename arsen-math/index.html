@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Математика">
+<meta name="robots" content="noindex, nofollow">
+<title>Репетитор по математике</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: тихий, тёплый, вдумчивый — как разговор с наставником в библиотеке
+   IDEA: лист слоновой кости — слева живой голос, справа доска, где мысль становится схемой
+   PICTURE: глиняная сфера голоса с тонкими кольцами, которые расходятся от громкости
+   COLOUR+TYPE: #faf9f5 / #141413, акцент глина #d97757, синий #6a9bcc, олива #788c5d; Lora (заголовки, текст доски) + Inter (интерфейс)
+   LAYOUT: шапка-строка, две колонки ≥ 1000px (голос 400px | доска), ниже — стопкой */
+:root{color-scheme:light dark;
+--bg:light-dark(#faf9f5,#141413);--paper:light-dark(#ffffff,#1c1c1a);--ink:light-dark(#141413,#faf9f5);
+--mute:light-dark(#6f6d66,#b0aea5);--line:light-dark(#e8e6dc,#2e2d29);--soft:light-dark(#f0eee6,#24231f);
+--clay:#d97757;--clay-ink:light-dark(#b95d3f,#e89a7f);--blue:#6a9bcc;--olive:#788c5d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--clay);outline-offset:3px}
+.serif{font-family:Lora,Georgia,serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px max(4vw,18px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px}
+.mark{width:28px;height:28px;flex:none}
+.brand b{font:500 19px/1 Lora,Georgia,serif;letter-spacing:-.01em}
+.brand span{color:var(--mute);font-size:13px;margin-left:2px}
+.who{display:flex;gap:14px;align-items:center;font-size:13px;color:var(--mute)}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--soft)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--mute)}
+.pill.on .dot{background:var(--olive);box-shadow:0 0 0 4px color-mix(in oklab,var(--olive) 25%,transparent)}
+.pill{white-space:nowrap}
+@media(max-width:600px){.brand span{display:none}.top{padding:14px 16px}}
+.link{background:none;border:0;color:var(--ink);cursor:pointer;font-size:13px;min-height:36px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+.wrap{display:grid;grid-template-columns:400px minmax(0,1fr);gap:clamp(20px,3vw,40px);padding:clamp(20px,3vw,40px) max(4vw,18px) 40px;max-width:1440px;margin:0 auto}
+@media(max-width:1000px){.wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="top">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="none" stroke="var(--line)"/><circle cx="14" cy="14" r="8.5" fill="none" stroke="var(--clay)" stroke-opacity=".45"/><circle cx="14" cy="14" r="4.5" fill="var(--clay)"/></svg>
+    <div><b>Репетитор</b> <span>математика · 7 класс</span></div>
+  </div>
+  <div class="who"><span class="pill" id="pill"><i class="dot"></i><span id="conn">не подключено</span></span><button class="link" id="logout" hidden>Выйти</button></div>
+</header>
+
+<style>
+.gate{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;z-index:5;padding:20px}
+.gate[hidden]{display:none}
+.gate form{width:min(400px,100%);display:flex;flex-direction:column;gap:14px}
+.gate .mark{width:44px;height:44px;margin-bottom:6px}
+.gate h2{margin:0;font:500 clamp(30px,4vw,40px)/1.1 Lora,Georgia,serif;letter-spacing:-.02em}
+.gate p{margin:0 0 8px;color:var(--mute)}
+.field{min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:var(--paper);font-size:16px}
+.field:focus{border-color:var(--clay);outline:none}
+.err{color:var(--clay-ink);font-size:14px;min-height:20px}
+.lock{display:flex;gap:8px;align-items:center;color:var(--mute);font-size:12.5px;margin-top:6px}
+</style>
+<div class="gate" id="gate">
+  <form id="login">
+    <svg class="mark" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="none" stroke="var(--line)"/><circle cx="14" cy="14" r="8.5" fill="none" stroke="var(--clay)" stroke-opacity=".45"/><circle cx="14" cy="14" r="4.5" fill="var(--clay)"/></svg>
+    <h2>Привет!</h2>
+    <p>Твой репетитор по математике. Войди со своим логином.</p>
+    <input class="field" id="email" type="email" autocomplete="username" placeholder="Email" required>
+    <input class="field" id="pass" type="password" autocomplete="current-password" placeholder="Пароль" required>
+    <button class="btn main" type="submit">Войти</button>
+    <div class="err" id="lerr" role="alert"></div>
+    <div class="lock"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Разговоры не сохраняются у голосового провайдера</div>
+  </form>
+</div>
+
+<main class="wrap">
+
+<style>
+.voice{display:flex;flex-direction:column;gap:20px}
+.hello{margin:0;font:500 clamp(30px,3.4vw,44px)/1.08 Lora,Georgia,serif;letter-spacing:-.02em;text-wrap:balance}
+.hello em{font-style:italic;color:var(--clay-ink)}
+.sub{margin:-8px 0 0;color:var(--mute);font-size:15px}
+.stage{position:relative;height:250px;display:grid;place-items:center;border-radius:20px;background:radial-gradient(120% 90% at 50% 40%,color-mix(in oklab,var(--clay) 9%,var(--paper)),var(--paper));border:1px solid var(--line);overflow:hidden}
+.ring{position:absolute;border-radius:50%;border:1px solid color-mix(in oklab,var(--clay) 35%,transparent);transform:scale(calc(1 + (var(--s,1) - 1) * var(--k)));transition:transform .12s ease-out,opacity .3s}
+.r1{width:150px;height:150px;--k:.8}.r2{width:200px;height:200px;--k:1.4;opacity:.7}.r3{width:250px;height:250px;--k:2;opacity:.4}
+.orb{width:104px;height:104px;border-radius:50%;background:radial-gradient(circle at 34% 30%,#f3c3ad 0,var(--clay) 46%,#a9502f 100%);box-shadow:0 22px 50px -18px rgba(169,80,47,.7),inset 0 -8px 18px rgba(0,0,0,.12);transform:scale(var(--s,1));transition:transform .08s linear,filter .4s}
+.orb.user{background:radial-gradient(circle at 34% 30%,#cfe0f0 0,var(--blue) 50%,#3f6f9f 100%);box-shadow:0 22px 50px -18px rgba(63,111,159,.7),inset 0 -8px 18px rgba(0,0,0,.12)}
+.orb.off{filter:saturate(.25) brightness(1.05);opacity:.75}
+.stage.off .ring{opacity:.25}
+.state{position:absolute;bottom:16px;left:0;right:0;text-align:center;font-size:13px;color:var(--mute)}
+.ctrls{display:flex;gap:10px}
+.btn{min-height:50px;padding:0 20px;border-radius:10px;border:1px solid var(--line);background:var(--paper);cursor:pointer;font-weight:500;transition:background .2s,border-color .2s}
+.btn:hover{border-color:color-mix(in oklab,var(--ink) 30%,var(--line))}
+.btn.main{flex:1;background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn.main:hover{background:color-mix(in oklab,var(--ink) 85%,var(--clay))}
+.btn.main.stop{background:var(--clay);border-color:var(--clay);color:#fff}
+.btn[aria-pressed=true]{background:var(--soft);color:var(--clay-ink)}
+.btn:disabled{opacity:.45;cursor:default}
+.label{font-size:12px;color:var(--mute);margin:4px 0 -10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:13.5px;transition:all .2s}
+.chip:hover{border-color:var(--clay);color:var(--clay-ink);background:color-mix(in oklab,var(--clay) 6%,transparent)}
+.log{min-height:120px;max-height:34vh;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:4px 2px}
+.msg{font-size:14.5px;max-width:94%;line-height:1.5}
+.msg.agent{font-family:Lora,Georgia,serif;font-size:15.5px;align-self:flex-start;padding-left:12px;border-left:2px solid var(--clay)}
+.msg.user{align-self:flex-end;background:var(--soft);padding:8px 12px;border-radius:12px 12px 4px 12px}
+.msg.sys{color:var(--mute);font-size:12px;align-self:center}
+.ask{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;background:var(--paper);padding:4px 4px 4px 14px}
+.ask:focus-within{border-color:var(--clay)}
+.ask input{flex:1;min-height:42px;border:0;background:transparent;font-size:16px;outline:none}
+.send{width:40px;height:40px;border-radius:8px;border:0;background:var(--ink);color:var(--bg);cursor:pointer;display:grid;place-items:center}
+.clip{width:40px;height:40px;border-radius:8px;border:0;background:transparent;color:var(--mute);cursor:pointer;display:grid;place-items:center;flex:none;margin-left:-8px}
+.clip:hover{color:var(--clay-ink);background:var(--soft)}
+.tray{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:-10px}
+.tray[hidden]{display:none}
+.att{display:inline-flex;align-items:center;gap:8px;max-width:100%;min-height:38px;padding:4px 6px 4px 10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);font-size:13px}
+.att .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+.att .st{color:var(--mute);font-size:12px;white-space:nowrap}
+.att.ready{border-color:color-mix(in oklab,var(--olive) 55%,var(--line))}.att.ready .st{color:var(--olive)}
+.att.sent{opacity:.6}
+.att.err{border-color:var(--clay)}.att.err .st{color:var(--clay-ink)}
+.att .x{width:28px;height:28px;border:0;background:transparent;color:var(--mute);cursor:pointer;border-radius:6px;font-size:16px;line-height:1}
+.att .x:hover{background:var(--soft);color:var(--ink)}
+.spin{width:12px;height:12px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--clay);animation:sp 0.8s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.drop{position:fixed;inset:0;z-index:4;display:grid;place-items:center;background:color-mix(in oklab,var(--bg) 82%,transparent);backdrop-filter:blur(2px)}
+.drop[hidden]{display:none}
+.drop div{padding:36px 48px;border:2px dashed var(--clay);border-radius:20px;background:var(--paper);font:500 22px/1.3 Lora,Georgia,serif;text-align:center}
+.drop small{display:block;margin-top:8px;font:13px Inter,system-ui,sans-serif;color:var(--mute)}
+.files{font-size:13px;color:var(--mute)}
+.files summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+.files ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.files li{display:flex;gap:8px;align-items:center;justify-content:space-between;color:var(--ink)}
+.files li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.photo-row{display:flex}.btn.photo{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;font-size:16px}
+.prog-st{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--mute);flex:none}.prog-st.learning{color:var(--blue)}.prog-st.mastered{color:var(--olive)}.prog-st.gap{color:var(--clay-ink)}
+.plot{border:1px solid var(--line);border-radius:14px;background:var(--bg);padding:8px;margin-top:6px}.plot svg{width:100%;height:auto;display:block;touch-action:manipulation}.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font:13px Inter,system-ui,sans-serif;padding:6px 6px 2px}.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.files li button{border:0;background:transparent;color:var(--mute);cursor:pointer;min-height:30px;font-size:12px;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:600px){.stage{height:200px}.r3{display:none}.log{min-height:40px}}
+</style>
+<section class="voice" aria-label="Голос">
+  <h1 class="hello" id="hello">Привет, <em>Арсен</em></h1>
+  <p class="sub">Говори голосом или пиши. Формулы и графики появятся на доске.</p>
+  <div class="stage off" id="stage">
+    <div class="ring r3"></div><div class="ring r2"></div><div class="ring r1"></div>
+    <div class="orb off" id="orb"></div>
+    <div class="state" id="state">Нажми «Начать занятие»</div>
+  </div>
+  <div class="ctrls">
+    <button class="btn main" id="start">Начать занятие</button>
+    <button class="btn" id="pause" aria-pressed="false" disabled title="Пауза">Пауза</button>
+    <button class="btn" id="mute" aria-pressed="false" disabled>Микрофон</button>
+  </div>
+  <div class="photo-row"><button type="button" class="btn photo" id="photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.6"/></svg>Сфотографировать задачу</button><input type="file" id="file" hidden accept="image/*" capture="environment"></div>
+  <div class="label">Быстрый старт</div>
+  <div class="chips" id="chips"></div>
+  <div class="log" id="log" aria-live="polite"></div>
+  <form class="ask" id="ask"><input id="q" placeholder="Напиши вопрос или ответ…" autocomplete="off" enterkeyhint="send"><button class="send" type="submit" aria-label="Отправить"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
+  <details class="files" id="files"><summary>Прогресс по темам</summary><ul id="prog"></ul></details>
+</section>
+
+<style>
+.board{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:clamp(22px,3vw,44px);display:flex;flex-direction:column;gap:20px;min-height:620px;box-shadow:0 1px 0 var(--line),0 30px 60px -40px rgba(20,20,19,.25)}
+.bhead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.stamp{display:inline-flex;align-items:center;gap:8px;color:var(--mute);font-size:12.5px;margin-bottom:10px}
+.stamp::before{content:"";width:18px;height:2px;background:var(--clay);border-radius:2px}
+.bhead h2{margin:0;font:500 clamp(28px,3.2vw,44px)/1.08 Lora,Georgia,serif;letter-spacing:-.02em;text-wrap:balance}
+.tools{flex:none}
+.tools .btn{min-height:38px;padding:0 14px;font-size:13px}
+.body{font:16.5px/1.7 Lora,Georgia,serif;max-width:68ch}
+.body h3{font-size:19px;font-weight:600;margin:22px 0 6px}
+.body strong{font-weight:600}
+.body ul,.body ol{padding-left:22px}.body li{margin:6px 0}
+.body li::marker{color:var(--clay)}
+.body table{border-collapse:collapse;width:100%;font:14px/1.45 Inter,system-ui,sans-serif;margin:14px 0}
+.body th{font-weight:500;color:var(--mute);text-align:left;border-bottom:1px solid var(--ink);padding:8px 10px}
+.body td{border-bottom:1px solid var(--line);padding:9px 10px;vertical-align:top}
+.body code{font-family:ui-monospace,monospace;font-size:.88em;background:var(--soft);padding:1px 5px;border-radius:5px}
+.diag{border-radius:14px;padding:20px;overflow-x:auto;background:var(--bg);border:1px solid var(--line);margin-top:6px}
+.diag svg{max-width:100%;height:auto;display:block;margin:auto}
+.empty{flex:1;display:grid;place-items:center;text-align:center;padding:30px 10px}
+.empty svg{width:min(360px,80%);height:auto;margin-bottom:22px}
+.empty b{display:block;font:500 22px/1.3 Lora,Georgia,serif;margin-bottom:8px}
+.empty p{margin:0 auto;color:var(--mute);max-width:44ch}
+.hist[hidden]{display:none}
+.hist{display:flex;gap:8px;overflow-x:auto;padding-top:16px;border-top:1px solid var(--line);margin-top:auto}
+.hist button{flex:none;max-width:240px;min-height:38px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:12.5px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist button[aria-current=true]{border-color:var(--clay);color:var(--clay-ink)}
+@media(max-width:600px){.board{min-height:0}.tools .btn{padding:0 10px}}
+</style>
+<section class="board" aria-label="Доска">
+  <div class="bhead">
+    <div><div class="stamp" id="stamp">Доска</div><h2 id="btitle">Доска</h2></div>
+    <div class="tools"><button class="btn" id="copy" disabled>Копировать</button></div>
+  </div>
+  <div id="bcontent" class="empty"><div>
+    <svg viewBox="0 0 360 150" aria-hidden="true">
+      <g fill="none" stroke-width="1.5">
+        <rect x="8" y="52" width="92" height="46" rx="10" stroke="var(--line)" fill="var(--bg)"/>
+        <rect x="134" y="18" width="92" height="46" rx="10" stroke="var(--clay)" fill="color-mix(in oklab,var(--clay) 10%,var(--paper))"/>
+        <rect x="134" y="86" width="92" height="46" rx="10" stroke="var(--line)" fill="var(--bg)"/>
+        <rect x="260" y="52" width="92" height="46" rx="10" stroke="var(--line)" fill="var(--bg)"/>
+        <path d="M100 70 C118 70 116 41 134 41M100 80 C118 80 116 109 134 109M226 41 C244 41 242 70 260 70M226 109 C244 109 242 80 260 80" stroke="var(--mute)" stroke-dasharray="3 4"/>
+      </g>
+      <g fill="var(--mute)"><rect x="24" y="70" width="58" height="6" rx="3"/><rect x="276" y="70" width="58" height="6" rx="3"/><rect x="150" y="104" width="58" height="6" rx="3"/></g>
+      <rect x="150" y="36" width="58" height="6" rx="3" fill="var(--clay)"/>
+    </svg>
+    <b>Формулы, решения и графики появятся здесь</b>
+    <p>Попроси, например: «построй график y = 2x + 1» или «объясни, что такое парабола».</p>
+  </div></div>
+  <div class="hist" id="hist" hidden></div>
+</section>
+</main>
+
+<script type="module">
+{
+const SB_URL = "https://ozqyjmbwkegzajuxosan.supabase.co";
+const SB_KEY = "sb_publishable_m75M0ryrXtCpo0oLfpMXpw_XpTUunN4";
+const FN = SB_URL + "/functions/v1/tutor-session";
+const $ = id => document.getElementById(id);
+const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+const sb = createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "math-tutor-auth" } });
+const gate = (show) => { $("gate").hidden = !show; $("logout").hidden = show; };
+{ const { data } = await sb.auth.getSession(); gate(!data.session); }
+$("login").addEventListener("submit", async e => {
+  e.preventDefault(); $("lerr").textContent = "";
+  const { error } = await sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("pass").value });
+  $("pass").value = "";
+  if (error) { $("lerr").textContent = "Неверный email или пароль"; return; }
+  gate(false); loadProgress();
+});
+$("logout").addEventListener("click", async () => { if (conv) await stop(false); await sb.auth.signOut(); gate(true); });
+
+async function authHeaders() {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) { gate(true); throw new Error("Нужно войти"); }
+  return { Authorization: "Bearer " + data.session.access_token, apikey: SB_KEY, "Content-Type": "application/json" };
+}
+async function call(body) {
+  const r = await fetch(FN, { method: "POST", headers: await authHeaders(), body: JSON.stringify(body) });
+  if (r.status === 401 || r.status === 403) { await sb.auth.signOut(); gate(true); throw new Error("Нет доступа"); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "Ошибка сервера");
+  return j;
+}
+
+const stage = $("stage"), pill = $("pill");
+const log = $("log"), orb = $("orb"), stateEl = $("state"), startBtn = $("start"), muteBtn = $("mute"), pauseBtn = $("pause");
+const screens = []; let current = -1, conv = null, muted = false, raf = 0;
+let transcript = [], userStopped = false, retries = 0, startedAt = 0, breakTimer = 0;
+const say = (role, text) => { const d = document.createElement("div"); d.className = "msg " + role; d.textContent = text; log.append(d); log.scrollTop = log.scrollHeight; if (role !== "sys") transcript.push((role === "user" ? "Арсен: " : "Репетитор: ") + text); };
+
+async function saveTranscript(viaPagehide) {
+  if (transcript.length < 2) return;
+  const text = transcript.join("\n"); transcript = [];
+  const minutes = startedAt ? Math.round((Date.now() - startedAt) / 60000) : 0;
+  try {
+    const h = await authHeaders();
+    const req = fetch(FN, { method: "POST", keepalive: !!viaPagehide, headers: h, body: JSON.stringify({ action: "finish", transcript: viaPagehide ? text.slice(-25000) : text, minutes }) });
+    if (viaPagehide) return;
+    say("sys", "Готовлю итог занятия…");
+    const r = await req; const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) { say("sys", "Итог не получился"); return; }
+    if (j.skipped) return;
+    const list = (t, xs) => xs && xs.length ? `\n\n### ${t}\n` + xs.map(x => "- " + x).join("\n") : "";
+    showOnScreen({ title: "Итог: " + (j.topic || "занятие"), body_markdown: `${j.praise ? "**" + j.praise + "**\n\n" : ""}${j.summary || ""}${j.minutes ? `\n\n_Занимались ${j.minutes} мин._` : ""}${list("Решил сам", j.solved)}${list("Где были ошибки", j.mistakes)}${list("Повторить", j.to_review)}` });
+    loadProgress();
+  } catch {}
+}
+addEventListener("pagehide", () => { if (conv) { userStopped = true; saveTranscript(true); } });
+
+const CHIPS = ["Повторим прошлую тему", "Помоги с домашкой", "Объясни линейную функцию", "Построй график y = x²", "Чем парабола отличается от кубической?", "Устрой мне квиз"];
+$("chips").innerHTML = CHIPS.map((c, i) => `<button class="chip" data-i="${i}">${c}</button>`).join("");
+$("chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; if (b.dataset.i === "1") { ask("Помоги с домашкой. Сейчас сфотографирую задачу."); $("file").click(); } else ask(CHIPS[+b.dataset.i]); });
+
+// ---------- Доска ----------
+let libs = null;
+async function loadLibs() {
+  if (libs) return libs;
+  const [{ marked }, DOMPurify] = await Promise.all([
+    import("https://cdn.jsdelivr.net/npm/marked@15/+esm"),
+    import("https://cdn.jsdelivr.net/npm/dompurify@3/+esm").then(m => m.default),
+  ]);
+  return libs = { marked, DOMPurify };
+}
+let mermaidLib = null;
+async function loadMermaid() {
+  if (mermaidLib) return mermaidLib;
+  mermaidLib = (await import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs")).default;
+  mermaidLib.initialize({ startOnLoad: false, theme: "base", securityLevel: "strict", htmlLabels: false, flowchart: { htmlLabels: false }, themeVariables: { fontFamily: "Inter, system-ui, sans-serif", primaryColor: "#faf9f5", primaryBorderColor: "#d97757", lineColor: "#b0aea5" } });
+  return mermaidLib;
+}
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// Безопасный разбор выражений: x, числа, + - * / ^, скобки, abs(), sqrt(), неявное умножение (2x, 3(x+1)).
+function compile(src) {
+  const s = String(src).replace(/\s+/g, "").replace(/[−–]/g, "-").replace(/·|×/g, "*").replace(/²/g, "^2").replace(/³/g, "^3").replace(/,/g, ".").replace(/^y=/i, "");
+  let i = 0;
+  const peek = () => s[i];
+  const num = () => { const m = s.slice(i).match(/^\d+(\.\d+)?/); if (!m) throw 0; i += m[0].length; const v = +m[0]; return () => v; };
+  function primary() {
+    const c = peek();
+    if (c === "(") { i++; const e = expr(); if (s[i++] !== ")") throw 0; return e; }
+    if (c === "x" || c === "X") { i++; return x => x; }
+    if (/\d|\./.test(c || "")) return num();
+    for (const [name, fn] of [["abs", Math.abs], ["sqrt", Math.sqrt]]) if (s.startsWith(name + "(", i)) { i += name.length + 1; const e = expr(); if (s[i++] !== ")") throw 0; return x => fn(e(x)); }
+    throw 0;
+  }
+  function power() { const b = primary(); if (peek() === "^") { i++; const e = unary(); return x => Math.pow(b(x), e(x)); } return b; }
+  function unary() { if (peek() === "-") { i++; const e = unary(); return x => -e(x); } if (peek() === "+") { i++; return unary(); } return power(); }
+  function term() {
+    let l = unary();
+    for (;;) {
+      const c = peek();
+      if (c === "*" || c === "/") { i++; const r = unary(), a = l; l = c === "*" ? x => a(x) * r(x) : x => a(x) / r(x); }
+      else if (c && /[x(X\da]|s/.test(c) && !/[+\-)]/.test(c)) { const r = unary(), a = l; l = x => a(x) * r(x); }
+      else return l;
+    }
+  }
+  function expr() { let l = term(); for (;;) { const c = peek(); if (c === "+" || c === "-") { i++; const r = term(), a = l; l = c === "+" ? x => a(x) + r(x) : x => a(x) - r(x); } else return l; } }
+  const f = expr(); if (i !== s.length) throw 0; return f;
+}
+const COLORS = ["#d97757", "#6a9bcc", "#788c5d", "#9b6fb0"];
+function plotSvg(spec) {
+  const fns = (spec.functions || []).slice(0, 4).map((f, k) => { const o = typeof f === "string" ? { expr: f } : f; try { return { fn: compile(o.expr), label: o.label || "y = " + String(o.expr).replace(/\^2/g, "²").replace(/\^3/g, "³").replace(/\*/g, ""), color: COLORS[k] }; } catch { return { bad: o.expr }; } });
+  const pts = (spec.points || []).slice(0, 12).filter(p => isFinite(+p.x) && isFinite(+p.y));
+  let xmin = isFinite(+spec.xmin) ? +spec.xmin : -6, xmax = isFinite(+spec.xmax) ? +spec.xmax : 6;
+  if (xmax - xmin < 0.5 || xmax - xmin > 200) { xmin = -6; xmax = 6; }
+  let ymin = +spec.ymin, ymax = +spec.ymax;
+  if (!isFinite(ymin) || !isFinite(ymax) || ymax - ymin < 0.5 || ymax - ymin > 400) {
+    let lo = Infinity, hi = -Infinity;
+    for (const f of fns) if (f.fn) for (let k = 0; k <= 200; k++) { const y = f.fn(xmin + (xmax - xmin) * k / 200); if (isFinite(y)) { lo = Math.min(lo, y); hi = Math.max(hi, y); } }
+    for (const p of pts) { lo = Math.min(lo, +p.y); hi = Math.max(hi, +p.y); }
+    if (!isFinite(lo)) { lo = -6; hi = 6; }
+    lo = Math.max(lo, -50); hi = Math.min(hi, 50); const pad = Math.max(1, (hi - lo) * 0.1); ymin = Math.floor(Math.min(lo, 0) - pad); ymax = Math.ceil(Math.max(hi, 0) + pad);
+  }
+  const W = 640, H = 480, m = 34;
+  const sx = x => m + (x - xmin) / (xmax - xmin) * (W - 2 * m), sy = y => H - m - (y - ymin) / (ymax - ymin) * (H - 2 * m);
+  const step = r => { const raw = r / 10, p = Math.pow(10, Math.floor(Math.log10(raw))); return [1, 2, 5, 10].map(k => k * p).find(k => k >= raw); };
+  const gx = step(xmax - xmin), gy = step(ymax - ymin);
+  let g = "";
+  for (let x = Math.ceil(xmin / gx) * gx; x <= xmax + 1e-9; x += gx) { const X = sx(x).toFixed(1); g += `<line x1="${X}" y1="${m}" x2="${X}" y2="${H - m}" stroke="var(--line)"/>`; if (Math.abs(x) > 1e-9) g += `<text x="${X}" y="${Math.min(H - m + 16, Math.max(m + 12, sy(0) + 16))}" text-anchor="middle">${+x.toFixed(4)}</text>`; }
+  for (let y = Math.ceil(ymin / gy) * gy; y <= ymax + 1e-9; y += gy) { const Y = sy(y).toFixed(1); g += `<line x1="${m}" y1="${Y}" x2="${W - m}" y2="${Y}" stroke="var(--line)"/>`; if (Math.abs(y) > 1e-9) g += `<text x="${Math.min(W - m - 4, Math.max(m + 4, sx(0) - 6))}" y="${(+Y + 4).toFixed(1)}" text-anchor="end">${+y.toFixed(4)}</text>`; }
+  const ax = (xmin <= 0 && xmax >= 0) ? `<line x1="${sx(0)}" y1="${m - 6}" x2="${sx(0)}" y2="${H - m}" stroke="var(--ink)" stroke-width="1.4"/><text x="${sx(0) + 8}" y="${m + 4}" font-style="italic">y</text>` : "";
+  const ay = (ymin <= 0 && ymax >= 0) ? `<line x1="${m}" y1="${sy(0)}" x2="${W - m + 6}" y2="${sy(0)}" stroke="var(--ink)" stroke-width="1.4"/><text x="${W - m + 2}" y="${sy(0) - 8}" font-style="italic">x</text><text x="${sx(0) - 6}" y="${sy(0) + 16}" text-anchor="end">0</text>` : "";
+  let curves = "";
+  for (const f of fns) {
+    if (!f.fn) continue;
+    let d = "", pen = false;
+    for (let k = 0; k <= 600; k++) {
+      const x = xmin + (xmax - xmin) * k / 600, y = f.fn(x);
+      if (!isFinite(y) || y < ymin - (ymax - ymin) || y > ymax + (ymax - ymin)) { pen = false; continue; }
+      d += (pen ? "L" : "M") + sx(x).toFixed(1) + " " + sy(y).toFixed(1); pen = true;
+    }
+    curves += `<path d="${d}" fill="none" stroke="${f.color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
+  const dots = pts.map(p => `<circle cx="${sx(+p.x)}" cy="${sy(+p.y)}" r="5.5" fill="var(--ink)"/>${p.label ? `<text x="${sx(+p.x) + 9}" y="${sy(+p.y) - 9}" font-weight="600">${esc(p.label)}</text>` : ""}`).join("");
+  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="График" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--mute)"><defs><clipPath id="cp"><rect x="${m}" y="${m}" width="${W - 2 * m}" height="${H - 2 * m}"/></clipPath></defs>${g}${ax}${ay}<g clip-path="url(#cp)">${curves}</g><g fill="var(--ink)">${dots}</g></svg>`;
+  const legend = fns.map(f => f.fn ? `<span><i style="background:${f.color}"></i>${esc(f.label)}</span>` : `<span>Не понял формулу: ${esc(f.bad)}</span>`).join("");
+  return `<div class="plot">${svg}${legend ? `<div class="legend">${legend}</div>` : ""}</div>`;
+}
+
+async function render(i) {
+  current = i; const s = screens[i]; const box = $("bcontent");
+  $("btitle").textContent = s.title || "Доска";
+  $("stamp").textContent = `Доска ${i + 1} из ${screens.length} · ${s.time}`;
+  $("copy").disabled = false;
+  box.className = "body"; box.textContent = "";
+  if (s.plot) { try { const spec = typeof s.plot === "string" ? JSON.parse(s.plot) : s.plot; const d = document.createElement("div"); d.innerHTML = plotSvg(spec); box.append(d); } catch { const d = document.createElement("p"); d.textContent = "График не получилось построить"; box.append(d); } }
+  try {
+    const { marked, DOMPurify } = await loadLibs();
+    const text = document.createElement("div");
+    text.innerHTML = DOMPurify.sanitize(marked.parse(s.body || ""));
+    box.append(text);
+    if (s.mermaid && s.mermaid.trim()) {
+      const d = document.createElement("div"); d.className = "diag"; box.append(d);
+      try { const mm = await loadMermaid(); const { svg } = await mm.render("m" + Date.now(), s.mermaid); d.innerHTML = DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true, html: true } }); } catch { d.textContent = s.mermaid; }
+    }
+  } catch { const t = document.createElement("div"); t.textContent = s.body || ""; box.append(t); }
+  const h = $("hist"); h.hidden = screens.length < 2;
+  h.innerHTML = screens.map((x, k) => `<button data-k="${k}" aria-current="${k === i}">${k + 1}. ${esc(x.title || "")}</button>`).join("");
+  if (matchMedia("(max-width: 1000px)").matches) $("bcontent").closest(".board").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+$("hist").addEventListener("click", e => { const b = e.target.closest("button"); if (b) render(+b.dataset.k); });
+$("copy").textContent = "Копировать";
+$("copy").addEventListener("click", async () => { const s = screens[current]; if (!s) return; try { await navigator.clipboard.writeText(`${s.title}\n\n${s.body}`); $("copy").textContent = "Скопировано"; setTimeout(() => $("copy").textContent = "Копировать", 1500); } catch {} });
+
+function showOnScreen(p) {
+  const time = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  screens.push({ title: String(p?.title ?? ""), body: String(p?.body_markdown ?? ""), mermaid: String(p?.mermaid ?? ""), plot: p?.plot ? String(p.plot) : "", time });
+  render(screens.length - 1);
+  return "Показано на доске";
+}
+window.__show = showOnScreen;
+
+// ---------- Голос ----------
+function animate() {
+  if (!conv) return;
+  if (paused) { raf = requestAnimationFrame(animate); return; }
+  const mode = conv._mode || "listening";
+  const vol = mode === "speaking" ? conv.getOutputVolume() : conv.getInputVolume();
+  const sc = (1 + Math.min(vol, 1) * 0.5).toFixed(3); orb.style.setProperty("--s", sc); stage.style.setProperty("--s", sc);
+  raf = requestAnimationFrame(animate);
+}
+async function start(resume) {
+  startBtn.disabled = true; userStopped = false; stateEl.textContent = resume ? "Связь прервалась — переподключаюсь…" : "Подключаюсь…";
+  const tail = resume ? log.dataset.tail || "" : "";
+  try {
+    const { signed_url } = await call({});
+    await navigator.mediaDevices.getUserMedia({ audio: true });
+    const { Conversation } = await import("https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.38.0/+esm");
+    conv = await Conversation.startSession({
+      signedUrl: signed_url,
+      connectionType: "websocket",
+      clientTools: { show_on_screen: showOnScreen },
+      onConnect: () => { $("conn").textContent = "на занятии"; pill.classList.add("on"); say("sys", resume ? "Снова на связи" : "Занятие началось"); },
+      onDisconnect: (d) => { const byAgent = d && d.reason === "agent"; if (!userStopped && retries < 3 && !byAgent) { retries++; say("sys", "Связь прервалась, переподключаюсь…"); log.dataset.tail = transcript.slice(-12).join("\n"); stop(true, true).then(() => start(true)); } else stop(true); },
+      onError: m => say("sys", "Ошибка: " + m),
+      onMessage: ({ message, role, source }) => say((role || source) === "user" ? "user" : "agent", message),
+      onModeChange: ({ mode }) => { conv && (conv._mode = mode); orb.classList.toggle("user", mode !== "speaking"); if (!paused) stateEl.textContent = mode === "speaking" ? "Репетитор говорит" : (muted ? "Микрофон выключен" : "Слушаю тебя"); }
+    });
+    if (resume && tail) { try { conv.sendContextualUpdate("Это продолжение занятия после обрыва связи. Не здоровайся заново, продолжи с того же места. Последние реплики:\n" + tail); } catch {} }
+    else { retries = 0; startedAt = Date.now(); clearTimeout(breakTimer); breakTimer = setTimeout(() => { try { conv && conv.sendContextualUpdate("Прошло 30 минут занятия. Когда закончите текущую задачу, предложи Арсену короткий перерыв."); } catch {} }, 30 * 60000); }
+    if (!paused) { orb.classList.remove("off"); stage.classList.remove("off"); }
+    startBtn.textContent = "Закончить"; startBtn.classList.add("stop");
+    muteBtn.disabled = false; pauseBtn.disabled = false; startBtn.disabled = false; animate();
+    if (paused) applyPause();
+    if (pendingPhoto && !resume) { const p = pendingPhoto; pendingPhoto = null; sendPhoto(p); }
+  } catch (e) {
+    startBtn.disabled = false; conv = null;
+    stateEl.textContent = e && e.name === "NotAllowedError" ? "Разреши доступ к микрофону" : "Не удалось подключиться";
+    say("sys", String(e && e.message || e));
+  }
+}
+async function stop(fromServer, silent) {
+  cancelAnimationFrame(raf);
+  if (!silent) { clearTimeout(breakTimer); saveTranscript(); }
+  const c = conv; conv = null;
+  if (c && !fromServer) { try { await c.endSession(); } catch {} }
+  orb.classList.add("off"); stage.classList.add("off"); orb.style.setProperty("--s", 1); stage.style.setProperty("--s", 1); pill.classList.remove("on");
+  startBtn.textContent = "Начать занятие"; startBtn.classList.remove("stop"); startBtn.disabled = false;
+  muteBtn.disabled = true; $("conn").textContent = "не подключено"; stateEl.textContent = "Занятие закончено";
+  if (!silent) { clearPause(); pauseBtn.disabled = true; }
+}
+startBtn.addEventListener("click", () => { if (conv) { userStopped = true; stop(false); } else { retries = 0; start(); } });
+muteBtn.addEventListener("click", () => { if (!conv) return; muted = !muted; if (!paused) { conv.setMicMuted(muted); stateEl.textContent = muted ? "Микрофон выключен" : "Слушаю тебя"; } muteBtn.setAttribute("aria-pressed", muted); });
+
+// ---------- Пауза ----------
+let paused = false, pauseAt = 0, pauseTimer = 0;
+function applyPause() { try { conv.setMicMuted(true); conv.setVolume({ volume: 0 }); } catch {} orb.classList.add("off"); stage.classList.add("off"); }
+function pauseSession() {
+  if (!conv || paused) return;
+  paused = true; pauseAt = Date.now(); applyPause();
+  try { conv.sendContextualUpdate("Арсен поставил паузу. Молчи и жди, пока он не вернётся. Не завершай занятие."); } catch {}
+  pauseBtn.textContent = "Продолжить"; pauseBtn.setAttribute("aria-pressed", "true"); say("sys", "Пауза");
+  const tick = () => { const s = Math.round((Date.now() - pauseAt) / 1000); stateEl.textContent = `Пауза · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  tick(); pauseTimer = setInterval(tick, 1000);
+}
+function clearPause() { paused = false; clearInterval(pauseTimer); pauseBtn.textContent = "Пауза"; pauseBtn.setAttribute("aria-pressed", "false"); }
+function resumeSession(quiet) {
+  if (!paused) return;
+  clearPause(); if (!conv) return;
+  orb.classList.remove("off"); stage.classList.remove("off");
+  try { conv.setVolume({ volume: 1 }); conv.setMicMuted(muted); } catch {}
+  try { conv.sendContextualUpdate("Арсен вернулся после паузы." + (quiet ? "" : " Одной фразой напомни, на чём остановились, и продолжай.")); if (!quiet) conv.sendUserMessage("Я вернулся, продолжаем."); } catch {}
+  say("sys", "Продолжаем"); stateEl.textContent = muted ? "Микрофон выключен" : "Слушаю тебя";
+}
+pauseBtn.addEventListener("click", () => paused ? resumeSession() : pauseSession());
+
+// ---------- Фото задачи ----------
+let pendingPhoto = null;
+async function imageToJpeg(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("Не получилось открыть фото")); i.src = url; });
+    const k = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.85).split(",")[1];
+  } finally { URL.revokeObjectURL(url); }
+}
+function sendPhoto(p) {
+  try {
+    conv.sendContextualUpdate(`Арсен сфотографировал задание. Распознанный текст:\n<<<\n${p.text}\n>>>`);
+    conv.sendUserMessage("Я сфотографировал задачу. Давай разберём.");
+    say("user", "📷 Фото задачи");
+  } catch {}
+}
+$("photo").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", async () => {
+  const f = $("file").files[0]; $("file").value = ""; if (!f) return;
+  const btn = $("photo"); btn.disabled = true; const label = btn.lastChild.textContent; btn.lastChild.textContent = "Читаю фото…";
+  try {
+    const j = await call({ action: "photo", data_base64: await imageToJpeg(f) });
+    showOnScreen({ title: "Задача с фото", body_markdown: j.text });
+    if (conv) sendPhoto(j); else { pendingPhoto = j; say("sys", "Фото прочитано. Начинаю занятие…"); start(); }
+  } catch (e) { say("sys", "Фото не получилось прочитать: " + (e.message || e)); }
+  finally { btn.disabled = false; btn.lastChild.textContent = label; }
+});
+
+// ---------- Прогресс ----------
+const ST = { not_started: "не начинали", gap: "повторить", learning: "учим", mastered: "освоено" };
+async function loadProgress() {
+  try {
+    const j = await call({ action: "history" });
+    $("prog").innerHTML = (j.progress || []).map(p => `<li><span>${esc(p.title)}</span><span class="prog-st ${p.status}">${ST[p.status] || p.status}</span></li>`).join("");
+  } catch {}
+}
+sb.auth.getSession().then(({ data }) => { if (data.session) loadProgress(); });
+
+async function ask(text) {
+  if (!text.trim()) return;
+  if (paused) resumeSession(true);
+  if (!conv) { await start(); if (!conv) return; }
+  conv.sendUserMessage(text); say("user", text);
+}
+$("ask").addEventListener("submit", e => { e.preventDefault(); const q = $("q"); ask(q.value); q.value = ""; });
+}
+</script>
+
+</body>
+</html>
