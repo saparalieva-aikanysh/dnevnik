@@ -158,7 +158,7 @@ button,input{font:inherit;color:inherit}
     <button class="btn" id="pause" aria-pressed="false" disabled title="Пауза">Пауза</button>
     <button class="btn" id="mute" aria-pressed="false" disabled>Микрофон</button>
   </div>
-  <div class="photo-row"><button type="button" class="btn photo" id="photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.6"/></svg>Сфотографировать задачу</button><input type="file" id="file" hidden accept="image/*" capture="environment"></div>
+  <div class="photo-row"><button type="button" class="btn photo" id="nbopen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg>Тетрадь</button><button type="button" class="btn photo" id="photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.6"/></svg>Фото задачи</button><input type="file" id="file" hidden accept="image/*" capture="environment"></div>
   <div class="label">Быстрый старт</div>
   <div class="chips" id="chips"></div>
   <div class="log" id="log" aria-live="polite"></div>
@@ -218,6 +218,26 @@ button,input{font:inherit;color:inherit}
   <div class="hist" id="hist" hidden></div>
 </section>
 </main>
+<div class="nb" id="nb" hidden role="dialog" aria-label="Тетрадь">
+  <div class="nb-bar">
+    <div class="nb-group">
+      <button class="nb-b on" data-tool="pen" data-color="#1d3d8f" aria-label="Синяя ручка"><i style="background:#1d3d8f"></i></button>
+      <button class="nb-b" data-tool="pen" data-color="#c62828" aria-label="Красная ручка"><i style="background:#c62828"></i></button>
+      <button class="nb-b" data-tool="pen" data-color="#2e7d32" aria-label="Зелёная ручка"><i style="background:#2e7d32"></i></button>
+      <button class="nb-b" data-tool="eraser" aria-label="Ластик"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M16 4l5 5-9 9H7l-4-4z"/><path d="M8 18h13"/></svg></button>
+    </div>
+    <div class="nb-group">
+      <button class="nb-t" id="nbundo">Отменить</button>
+      <button class="nb-t" id="nbclear">Очистить</button>
+      <button class="nb-t" id="nbgrid">Оси: выкл</button>
+    </div>
+    <div class="nb-group">
+      <button class="nb-t" id="nbclose">Закрыть</button>
+      <button class="nb-t main" id="nbsend">Проверь</button>
+    </div>
+  </div>
+  <div class="nb-sheet" id="nbsheet"><canvas id="nbbg"></canvas><canvas id="nbink"></canvas></div>
+</div>
 
 <style id="chalkboard">
 /* ШКОЛЬНАЯ ДОСКА: зелёная доска в деревянной раме, мел, полочка с мелками */
@@ -295,6 +315,20 @@ body{background:
 .field{background:rgba(0,0,0,.2);border:2px solid rgba(243,240,230,.35);color:var(--ink);font:600 17px var(--chalk)}
 .err{font:600 15px var(--chalk);color:#ff9f9f}
 @media(max-width:1000px){.voice,.board{border-width:12px}}
+.photo-row{gap:10px}
+.nb{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;background:linear-gradient(#5d3b22,#4a2e18);padding:10px;gap:10px}
+.nb[hidden]{display:none}
+.nb-bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
+.nb-group{display:flex;gap:8px;align-items:center}
+.nb-b{width:52px;height:52px;border-radius:12px;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);display:grid;place-items:center;color:#fff;cursor:pointer}
+.nb-b i{width:24px;height:24px;border-radius:50%;display:block;box-shadow:0 0 0 2px #fff}
+.nb-b.on{background:#fff6dc;border-color:#ffd76a;color:#3c2513}
+.nb-t{min-height:52px;padding:0 16px;border-radius:12px;border:2px solid rgba(255,255,255,.4);background:transparent;color:#fff6dc;font:700 17px var(--chalk);cursor:pointer}
+.nb-t.main{background:#ffd76a;border-color:#ffd76a;color:#3c2513;min-width:130px}
+.nb-t:disabled{opacity:.5}
+.nb-sheet{position:relative;flex:1;border-radius:6px;overflow:hidden;background:#fdfcf7;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.nb-sheet canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.board .sheetimg{max-width:100%;border-radius:8px;border:3px solid rgba(255,255,255,.25);display:block;margin:4px 0 12px}
 </style>
 <script type="module">
 {
@@ -353,9 +387,9 @@ async function saveTranscript(viaPagehide) {
 }
 addEventListener("pagehide", () => { if (conv) { userStopped = true; saveTranscript(true); } });
 
-const CHIPS = ["Повторим прошлую тему", "Помоги с домашкой", "Объясни линейную функцию", "Построй график y = x²", "Чем парабола отличается от кубической?", "Устрой мне квиз"];
+const CHIPS = ["Повторим прошлую тему", "Помоги с домашкой", "Объясни линейную функцию", "Построй график y = x²", "Чем парабола отличается от кубической?", "Устрой мне квиз", "Проверь мою запись в тетради"];
 $("chips").innerHTML = CHIPS.map((c, i) => `<button class="chip" data-i="${i}">${c}</button>`).join("");
-$("chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; if (b.dataset.i === "1") { ask("Помоги с домашкой. Сейчас сфотографирую задачу."); $("file").click(); } else ask(CHIPS[+b.dataset.i]); });
+$("chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; if (b.dataset.i === "6") { openNotebook(); return; } if (b.dataset.i === "1") { ask("Помоги с домашкой. Сейчас сфотографирую задачу."); $("file").click(); } else ask(CHIPS[+b.dataset.i]); });
 
 // ---------- Доска ----------
 let libs = null;
@@ -450,6 +484,7 @@ async function render(i) {
   $("stamp").textContent = `Доска ${i + 1} из ${screens.length} · ${s.time}`;
   $("copy").disabled = false;
   box.className = "body"; box.textContent = "";
+  if (s.img) { const im = document.createElement("img"); im.className = "sheetimg"; im.alt = "Лист из тетради"; im.src = s.img; box.append(im); }
   if (s.plot) { try { const spec = typeof s.plot === "string" ? JSON.parse(s.plot) : s.plot; const d = document.createElement("div"); d.innerHTML = plotSvg(spec); box.append(d); } catch { const d = document.createElement("p"); d.textContent = "График не получилось построить"; box.append(d); } }
   try {
     const { marked, DOMPurify } = await loadLibs();
@@ -471,7 +506,7 @@ $("copy").addEventListener("click", async () => { const s = screens[current]; if
 
 function showOnScreen(p) {
   const time = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-  screens.push({ title: String(p?.title ?? ""), body: String(p?.body_markdown ?? ""), mermaid: String(p?.mermaid ?? ""), plot: p?.plot ? String(p.plot) : "", time });
+  screens.push({ title: String(p?.title ?? ""), body: String(p?.body_markdown ?? ""), mermaid: String(p?.mermaid ?? ""), plot: p?.plot ? String(p.plot) : "", img: p?.img || "", time });
   render(screens.length - 1);
   return "Показано на доске";
 }
@@ -496,7 +531,7 @@ async function start(resume) {
     conv = await Conversation.startSession({
       signedUrl: signed_url,
       connectionType: "websocket",
-      clientTools: { show_on_screen: showOnScreen },
+      clientTools: { show_on_screen: showOnScreen, open_notebook: (p) => openNotebook(p && (p.axes === true || p.axes === "true")) },
       onConnect: () => { $("conn").textContent = "на занятии"; pill.classList.add("on"); say("sys", resume ? "Снова на связи" : "Занятие началось"); },
       onDisconnect: (d) => { const byAgent = d && d.reason === "agent"; if (!userStopped && retries < 3 && !byAgent) { retries++; say("sys", "Связь прервалась, переподключаюсь…"); log.dataset.tail = transcript.slice(-12).join("\n"); stop(true, true).then(() => start(true)); } else stop(true); },
       onError: m => say("sys", "Ошибка: " + m),
@@ -510,6 +545,7 @@ async function start(resume) {
     muteBtn.disabled = false; pauseBtn.disabled = false; startBtn.disabled = false; animate();
     if (paused) applyPause();
     if (pendingPhoto && !resume) { const p = pendingPhoto; pendingPhoto = null; sendPhoto(p); }
+    if (pendingSheet && !resume) { const p = pendingSheet; pendingSheet = null; sendSheet(p); }
   } catch (e) {
     startBtn.disabled = false; conv = null;
     stateEl.textContent = e && e.name === "NotAllowedError" ? "Разреши доступ к микрофону" : "Не удалось подключиться";
@@ -580,6 +616,106 @@ $("file").addEventListener("change", async () => {
     if (conv) sendPhoto(j); else { pendingPhoto = j; say("sys", "Фото прочитано. Начинаю занятие…"); start(); }
   } catch (e) { say("sys", "Фото не получилось прочитать: " + (e.message || e)); }
   finally { btn.disabled = false; btn.lastChild.textContent = label; }
+});
+
+// ---------- Тетрадь ----------
+const nb = $("nb"), bg = $("nbbg"), ink = $("nbink"), sheetEl = $("nbsheet");
+const CELL = 30;
+let strokes = [], cur = null, tool = { kind: "pen", color: "#1d3d8f" }, axes = false, penSeen = false, dpr = 1, W = 0, H = 0;
+function sizeCanvases() {
+  const r = sheetEl.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height;
+  for (const c of [bg, ink]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  drawBg(); redraw();
+}
+function drawBg() {
+  const g = bg.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = "#fdfcf7"; g.fillRect(0, 0, W, H);
+  g.strokeStyle = "rgba(70,120,200,.28)"; g.lineWidth = 1;
+  const ox = axes ? Math.round(W / 2 / CELL) * CELL : 0, oy = axes ? Math.round(H / 2 / CELL) * CELL : 0;
+  for (let x = ox % CELL; x <= W; x += CELL) { g.beginPath(); g.moveTo(x + .5, 0); g.lineTo(x + .5, H); g.stroke(); }
+  for (let y = oy % CELL; y <= H; y += CELL) { g.beginPath(); g.moveTo(0, y + .5); g.lineTo(W, y + .5); g.stroke(); }
+  if (!axes) { g.strokeStyle = "rgba(220,60,60,.45)"; g.beginPath(); g.moveTo(W - 3 * CELL + .5, 0); g.lineTo(W - 3 * CELL + .5, H); g.stroke(); return; }
+  g.strokeStyle = "#222"; g.lineWidth = 2; g.fillStyle = "#222";
+  g.beginPath(); g.moveTo(0, oy); g.lineTo(W, oy); g.moveTo(ox, 0); g.lineTo(ox, H); g.stroke();
+  g.beginPath(); g.moveTo(W, oy); g.lineTo(W - 12, oy - 6); g.lineTo(W - 12, oy + 6); g.fill();
+  g.beginPath(); g.moveTo(ox, 0); g.lineTo(ox - 6, 12); g.lineTo(ox + 6, 12); g.fill();
+  g.font = "600 13px Nunito, system-ui, sans-serif"; g.textAlign = "center";
+  for (let x = ox + CELL, n = 1; x < W - 10; x += CELL, n++) g.fillText(n, x, oy + 17);
+  for (let x = ox - CELL, n = -1; x > 6; x -= CELL, n--) g.fillText(n, x, oy + 17);
+  g.textAlign = "right";
+  for (let y = oy - CELL, n = 1; y > 10; y -= CELL, n++) g.fillText(n, ox - 6, y + 4);
+  for (let y = oy + CELL, n = -1; y < H - 4; y += CELL, n--) g.fillText(n, ox - 6, y + 4);
+  g.font = "italic 700 16px Nunito, system-ui, sans-serif"; g.fillText("x", W - 8, oy - 10); g.textAlign = "left"; g.fillText("y", ox + 8, 16); g.fillText("0", ox + 4, oy + 17);
+}
+function drawStroke(g, s) {
+  g.save(); g.globalCompositeOperation = s.kind === "eraser" ? "destination-out" : "source-over";
+  g.strokeStyle = s.color || "#000"; g.lineCap = "round"; g.lineJoin = "round";
+  const pts = s.pts;
+  if (pts.length === 1) { g.fillStyle = s.color || "#000"; g.beginPath(); g.arc(pts[0][0], pts[0][1], s.w(pts[0][2]) / 2, 0, 7); g.fill(); }
+  for (let i = 1; i < pts.length; i++) { g.lineWidth = s.w(pts[i][2]); g.beginPath(); g.moveTo(pts[i - 1][0], pts[i - 1][1]); g.lineTo(pts[i][0], pts[i][1]); g.stroke(); }
+  g.restore();
+}
+const widthFn = kind => kind === "eraser" ? () => 26 : p => 1.8 + 2.6 * (p || 0.5);
+function redraw() { const g = ink.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); for (const s of strokes) drawStroke(g, s); }
+const pos = e => { const r = ink.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, e.pressure || 0.5]; };
+ink.addEventListener("pointerdown", e => {
+  if (e.pointerType === "pen") penSeen = true;
+  if (penSeen && e.pointerType === "touch") return;
+  e.preventDefault(); ink.setPointerCapture(e.pointerId);
+  cur = { kind: tool.kind, color: tool.color, w: widthFn(tool.kind), pts: [pos(e)], id: e.pointerId };
+  strokes.push(cur); redraw();
+});
+ink.addEventListener("pointermove", e => {
+  if (!cur || e.pointerId !== cur.id) return; e.preventDefault();
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  const g = ink.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (const ev of evs) { const p = pos(ev); const last = cur.pts[cur.pts.length - 1]; cur.pts.push(p); drawStroke(g, { ...cur, pts: [last, p] }); }
+});
+const endStroke = e => { if (cur && e.pointerId === cur.id) cur = null; };
+ink.addEventListener("pointerup", endStroke); ink.addEventListener("pointercancel", endStroke);
+document.querySelectorAll(".nb-b").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".nb-b").forEach(x => x.classList.remove("on")); b.classList.add("on");
+  tool = { kind: b.dataset.tool, color: b.dataset.color };
+}));
+$("nbundo").addEventListener("click", () => { strokes.pop(); redraw(); });
+$("nbclear").addEventListener("click", () => { if (!strokes.length) return; const b = $("nbclear"); if (b.dataset.c !== "1") { b.dataset.c = "1"; b.textContent = "Точно?"; setTimeout(() => { b.dataset.c = ""; b.textContent = "Очистить"; }, 2500); return; } b.dataset.c = ""; b.textContent = "Очистить"; strokes = []; redraw(); });
+$("nbgrid").addEventListener("click", () => { axes = !axes; $("nbgrid").textContent = axes ? "Оси: вкл" : "Оси: выкл"; drawBg(); });
+function openNotebook(withAxes) { nb.hidden = false; if (withAxes !== undefined) { axes = withAxes; $("nbgrid").textContent = axes ? "Оси: вкл" : "Оси: выкл"; } requestAnimationFrame(sizeCanvases); return "Тетрадь открыта"; }
+$("nbopen").addEventListener("click", () => openNotebook());
+$("nbclose").addEventListener("click", () => { nb.hidden = true; });
+addEventListener("resize", () => { if (!nb.hidden) sizeCanvases(); });
+function exportSheet() {
+  let x0 = W, y0 = H, x1 = 0, y1 = 0;
+  for (const s of strokes) if (s.kind === "pen") for (const [x, y] of s.pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  if (x1 <= x0) return null;
+  if (axes) { x0 = 0; y0 = 0; x1 = W; y1 = H; } else { const pad = 40; x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(W, x1 + pad); y1 = Math.min(H, y1 + pad); }
+  const k = Math.min(dpr, 1800 / Math.max(x1 - x0, y1 - y0));
+  const c = document.createElement("canvas"); c.width = Math.round((x1 - x0) * k); c.height = Math.round((y1 - y0) * k);
+  const g = c.getContext("2d");
+  g.drawImage(bg, x0 * dpr, y0 * dpr, (x1 - x0) * dpr, (y1 - y0) * dpr, 0, 0, c.width, c.height);
+  g.drawImage(ink, x0 * dpr, y0 * dpr, (x1 - x0) * dpr, (y1 - y0) * dpr, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.88);
+}
+let pendingSheet = null;
+function sendSheet(p) {
+  try {
+    conv.sendContextualUpdate(`Арсен прислал лист из своей тетради (писал на планшете). Распознанная запись${p.axes ? " (на координатной плоскости, клетка = 1)" : ""}:\n<<<\n${p.text}\n>>>\nСначала одной фразой повтори, что увидел, и уточни, правильно ли прочитал. Потом проверяй по своим правилам: не называй ошибку сразу, а попроси проверить конкретный шаг.`);
+    conv.sendUserMessage("Посмотри, что я написал в тетради.");
+    say("user", "✏️ Лист из тетради");
+  } catch {}
+}
+$("nbsend").addEventListener("click", async () => {
+  const url = exportSheet(); const b = $("nbsend");
+  if (!url) { b.textContent = "Лист пустой"; setTimeout(() => b.textContent = "Проверь", 1500); return; }
+  b.disabled = true; b.textContent = "Читаю…";
+  try {
+    const j = await call({ action: "sheet", data_base64: url.split(",")[1], grid: axes ? "axes" : "cells" });
+    nb.hidden = true;
+    showOnScreen({ title: "Мой лист из тетради", body_markdown: "### Репетитор прочитал так\n" + j.text, img: url });
+    const p = { ...j, axes };
+    if (conv) sendSheet(p); else { pendingSheet = p; say("sys", "Лист прочитан. Начинаю занятие…"); start(); }
+  } catch (e) { say("sys", "Лист не получилось прочитать: " + (e.message || e)); }
+  finally { b.disabled = false; b.textContent = "Проверь"; }
 });
 
 // ---------- Прогресс ----------
