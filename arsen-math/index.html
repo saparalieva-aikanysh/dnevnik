@@ -163,7 +163,9 @@ button,input{font:inherit;color:inherit}
   <div class="chips" id="chips"></div>
   <div class="log" id="log" aria-live="polite"></div>
   <form class="ask" id="ask"><input id="q" placeholder="Напиши вопрос или ответ…" autocomplete="off" enterkeyhint="send"><button class="send" type="submit" aria-label="Отправить"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
-  <details class="files" id="files"><summary>Прогресс по темам</summary><ul id="prog"></ul></details>
+  <details class="files" id="files" open><summary>Над чем работаем</summary><ul id="gaps"></ul></details>
+  <details class="files"><summary>История занятий</summary><ul id="hist2"></ul></details>
+  <details class="files"><summary>Прогресс по темам</summary><ul id="prog"></ul></details>
 </section>
 
 <style>
@@ -382,6 +384,7 @@ async function saveTranscript(viaPagehide) {
     if (j.skipped) return;
     const list = (t, xs) => xs && xs.length ? `\n\n### ${t}\n` + xs.map(x => "- " + x).join("\n") : "";
     showOnScreen({ title: "Итог: " + (j.topic || "занятие"), body_markdown: `${j.praise ? "**" + j.praise + "**\n\n" : ""}${j.summary || ""}${j.minutes ? `\n\n_Занимались ${j.minutes} мин._` : ""}${list("Решил сам", j.solved)}${list("Где были ошибки", j.mistakes)}${list("Повторить", j.to_review)}` });
+    if ((j.new_gaps || []).length || j.resolved_count) say("sys", `Память обновлена: ${j.resolved_count ? "закрыто пробелов — " + j.resolved_count : ""}${j.resolved_count && (j.new_gaps || []).length ? ", " : ""}${(j.new_gaps || []).length ? "новых — " + j.new_gaps.length : ""}`);
     loadProgress();
   } catch {}
 }
@@ -723,6 +726,8 @@ const ST = { not_started: "не начинали", gap: "повторить", le
 async function loadProgress() {
   try {
     const j = await call({ action: "history" });
+    $("gaps").innerHTML = (j.gaps || []).length ? j.gaps.map(g => `<li><span style="white-space:normal">${esc(g.description)}</span></li>`).join("") : "<li><span>Пробелов нет — отлично!</span></li>";
+    $("hist2").innerHTML = (j.sessions || []).length ? j.sessions.map(s => `<li style="flex-direction:column;align-items:flex-start;gap:2px"><b style="font-weight:800">${new Date(s.created_at).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}${s.minutes ? " · " + s.minutes + " мин" : ""}</b><span style="white-space:normal">${esc(s.topic || "")}</span></li>`).join("") : "<li><span>Пока нет занятий</span></li>";
     $("prog").innerHTML = (j.progress || []).map(p => `<li><span>${esc(p.title)}</span><span class="prog-st ${p.status}">${ST[p.status] || p.status}</span></li>`).join("");
   } catch {}
 }
