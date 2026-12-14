@@ -9,7 +9,7 @@
 <title>Репетитор по математике</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@400;500;600&family=Caveat:wght@500;700&family=Neucha&display=swap" rel="stylesheet">
 <style>
 /* VOICE: тихий, тёплый, вдумчивый — как разговор с наставником в библиотеке
    IDEA: лист слоновой кости — слева живой голос, справа доска, где мысль становится схемой
@@ -219,6 +219,83 @@ button,input{font:inherit;color:inherit}
 </section>
 </main>
 
+<style id="chalkboard">
+/* ШКОЛЬНАЯ ДОСКА: зелёная доска в деревянной раме, мел, полочка с мелками */
+:root{color-scheme:dark;
+--bg:#26382e;--paper:#2f4a3b;--ink:#f3f0e6;--mute:#b9c8b8;--line:rgba(243,240,230,.16);--soft:rgba(243,240,230,.08);
+--clay:#ffd76a;--clay-ink:#ffe08a;--blue:#9fd6ff;--olive:#b8ec9c;--wood:#8a5a32;--wood-d:#5e3b1f;--chalk:"Caveat","Neucha",cursive}
+body{background:
+  radial-gradient(1200px 600px at 20% 0%,rgba(255,255,255,.05),transparent 60%),
+  radial-gradient(900px 700px at 90% 100%,rgba(0,0,0,.25),transparent 60%),
+  repeating-linear-gradient(90deg,#5d3b22 0 2px,#6b4428 2px 9px,#5a3820 9px 12px);color:var(--ink)}
+.top{background:linear-gradient(#4a2e18,#3c2513);border-bottom:4px solid #2c1a0d;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.brand b{font:700 30px/1 var(--chalk);color:#fff6dc;letter-spacing:0}
+.brand span{color:#e6d3b5;font:22px var(--chalk)}
+.who{color:#e6d3b5}.pill{background:rgba(255,255,255,.1)}.link{color:#fff6dc}
+.wrap{gap:28px}
+.voice{background:var(--paper);border:14px solid var(--wood);border-radius:10px;padding:22px;box-shadow:inset 0 0 0 2px var(--wood-d),inset 0 0 60px rgba(0,0,0,.45),0 18px 40px -20px rgba(0,0,0,.7);
+  background-image:radial-gradient(rgba(255,255,255,.035) 1px,transparent 1px);background-size:5px 5px}
+.hello{font:700 clamp(42px,4.4vw,56px)/1 var(--chalk);color:var(--ink);text-shadow:0 0 1px rgba(255,255,255,.6)}
+.hello em{color:var(--clay);font-style:normal}
+.sub{font:22px/1.25 var(--chalk);color:var(--mute)}
+.stage{background:radial-gradient(120% 90% at 50% 40%,rgba(255,215,106,.10),transparent 70%);border:2px dashed rgba(243,240,230,.25)}
+.ring{border-color:rgba(255,215,106,.35)}
+.orb{background:radial-gradient(circle at 34% 30%,#fffbe8 0,#ffe58f 45%,#e0b84a 100%);box-shadow:0 18px 40px -16px rgba(255,215,106,.55)}
+.orb.user{background:radial-gradient(circle at 34% 30%,#ffffff 0,#bfe6ff 50%,#79b7e3 100%);box-shadow:0 18px 40px -16px rgba(159,214,255,.55)}
+.state{font:20px var(--chalk);color:var(--mute)}
+.btn{background:transparent;border:2px solid rgba(243,240,230,.55);color:var(--ink);font:700 22px/1 var(--chalk);padding:0 14px;border-radius:14px 10px 12px 9px}
+.btn:hover{border-color:var(--ink);background:var(--soft)}
+.btn.main{background:#f3f0e6;color:#26382e;border-color:#f3f0e6}
+.btn.main:hover{background:#fff}
+.btn.main.stop{background:#ff9f9f;border-color:#ff9f9f;color:#3a1515}
+.btn[aria-pressed=true]{background:rgba(255,215,106,.18);color:var(--clay)}
+.btn.photo{font-size:26px}
+.label{font:20px var(--chalk);color:var(--mute)}
+.chip{border:2px dashed rgba(243,240,230,.45);color:var(--ink);font:21px/1 var(--chalk);border-radius:12px}
+.chip:hover{border-style:solid;border-color:var(--clay);color:var(--clay);background:rgba(255,215,106,.08)}
+.msg{font:21px/1.3 var(--chalk)}
+.msg.agent{font:22px/1.3 var(--chalk);border-left:3px solid var(--clay);color:#fffbe8}
+.msg.user{background:rgba(159,214,255,.14);color:#e8f5ff}
+.msg.sys{font:17px var(--chalk);color:var(--mute)}
+.ask{background:rgba(0,0,0,.18);border:2px solid rgba(243,240,230,.35)}
+.ask input{font:22px var(--chalk);color:var(--ink)}.ask input::placeholder{color:var(--mute)}
+.send{background:#f3f0e6;color:#26382e}
+.files{font:20px var(--chalk);color:var(--mute)}.files li{color:var(--ink)}
+.prog-st{font:17px var(--chalk);background:rgba(255,255,255,.08)}.prog-st.learning{color:var(--blue)}.prog-st.mastered{color:var(--olive)}.prog-st.gap{color:#ff9f9f}
+.board{position:relative;background:var(--paper);border:18px solid var(--wood);border-radius:8px;
+  box-shadow:inset 0 0 0 3px var(--wood-d),inset 0 0 90px rgba(0,0,0,.5),0 24px 50px -24px rgba(0,0,0,.8);
+  background-image:radial-gradient(ellipse at 30% 20%,rgba(255,255,255,.06),transparent 55%),radial-gradient(ellipse at 75% 80%,rgba(255,255,255,.04),transparent 50%),radial-gradient(rgba(255,255,255,.03) 1px,transparent 1px);
+  background-size:auto,auto,6px 6px;padding-bottom:70px}
+.board::after{content:"";position:absolute;left:-18px;right:-18px;bottom:-18px;height:30px;background:linear-gradient(#a06c3e,#6e4524);border-radius:0 0 6px 6px;box-shadow:0 6px 10px rgba(0,0,0,.35)}
+.board::before{content:"";position:absolute;bottom:4px;right:40px;width:150px;height:14px;z-index:1;
+  background:linear-gradient(90deg,#fdfbf3 0 46px,transparent 46px 56px,#ffd76a 56px 98px,transparent 98px 108px,#ff9fb5 108px 150px);border-radius:4px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
+.stamp{font:20px var(--chalk);color:var(--mute)}.stamp::before{background:var(--clay)}
+.bhead h2{font:700 clamp(40px,4vw,58px)/1 var(--chalk);color:#fffbe8;text-shadow:0 0 1px rgba(255,255,255,.7)}
+.tools .btn{font-size:20px}
+.body{font:24px/1.4 var(--chalk);color:var(--ink);max-width:none}
+.body h3{font:700 30px/1.1 var(--chalk);color:var(--clay);margin:20px 0 6px}
+.body strong{color:var(--clay);font-weight:700}
+.body li::marker{color:var(--clay)}
+.body table{font:24px/1.3 var(--chalk);width:auto;min-width:50%}
+.body th{color:var(--clay);border-bottom:2px solid var(--ink);font-weight:700}
+.body td{border-bottom:1px dashed rgba(243,240,230,.3)}
+.body code{font-family:var(--chalk);background:rgba(255,255,255,.08);font-size:1em}
+.plot{background:transparent;border:0;padding:0}
+.legend{font:22px var(--chalk);color:var(--ink)}.legend i{height:4px}
+.diag{background:rgba(0,0,0,.12);border-color:var(--line)}
+.empty b{font:700 32px/1.1 var(--chalk);color:#fffbe8}.empty p{font:22px/1.3 var(--chalk);color:var(--mute)}
+.empty svg rect{fill:transparent!important;stroke:rgba(243,240,230,.55)!important}
+.hist button{font:19px var(--chalk);color:var(--ink);border:2px dashed rgba(243,240,230,.35)}
+.hist button[aria-current=true]{border-style:solid;border-color:var(--clay);color:var(--clay)}
+.hist{border-top:2px dashed rgba(243,240,230,.2)}
+.gate{background:#2f4a3b;background-image:radial-gradient(rgba(255,255,255,.035) 1px,transparent 1px);background-size:5px 5px}
+.gate form{border:16px solid var(--wood);padding:34px 30px;border-radius:8px;background:transparent;box-shadow:inset 0 0 0 3px var(--wood-d),inset 0 0 60px rgba(0,0,0,.45)}
+.gate h2{font:700 54px/1 var(--chalk);color:#fffbe8}
+.gate p,.lock{font:22px/1.25 var(--chalk);color:var(--mute)}
+.field{background:rgba(0,0,0,.2);border:2px solid rgba(243,240,230,.35);color:var(--ink);font:22px var(--chalk)}
+.err{font:20px var(--chalk);color:#ff9f9f}
+@media(max-width:1000px){.voice,.board{border-width:12px}}
+</style>
 <script type="module">
 {
 const SB_URL = "https://ozqyjmbwkegzajuxosan.supabase.co";
@@ -294,7 +371,7 @@ let mermaidLib = null;
 async function loadMermaid() {
   if (mermaidLib) return mermaidLib;
   mermaidLib = (await import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs")).default;
-  mermaidLib.initialize({ startOnLoad: false, theme: "base", securityLevel: "strict", htmlLabels: false, flowchart: { htmlLabels: false }, themeVariables: { fontFamily: "Inter, system-ui, sans-serif", primaryColor: "#faf9f5", primaryBorderColor: "#d97757", lineColor: "#b0aea5" } });
+  mermaidLib.initialize({ startOnLoad: false, theme: "dark", securityLevel: "strict", htmlLabels: false, flowchart: { htmlLabels: false }, themeVariables: { fontFamily: "Inter, system-ui, sans-serif", primaryColor: "#faf9f5", primaryBorderColor: "#d97757", lineColor: "#b0aea5" } });
   return mermaidLib;
 }
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -327,7 +404,7 @@ function compile(src) {
   function expr() { let l = term(); for (;;) { const c = peek(); if (c === "+" || c === "-") { i++; const r = term(), a = l; l = c === "+" ? x => a(x) + r(x) : x => a(x) - r(x); } else return l; } }
   const f = expr(); if (i !== s.length) throw 0; return f;
 }
-const COLORS = ["#d97757", "#6a9bcc", "#788c5d", "#9b6fb0"];
+const COLORS = ["#ffe066", "#9fd6ff", "#ff9fb5", "#b8ec9c"];
 function plotSvg(spec) {
   const fns = (spec.functions || []).slice(0, 4).map((f, k) => { const o = typeof f === "string" ? { expr: f } : f; try { return { fn: compile(o.expr), label: o.label || "y = " + String(o.expr).replace(/\^2/g, "²").replace(/\^3/g, "³").replace(/\*/g, ""), color: COLORS[k] }; } catch { return { bad: o.expr }; } });
   const pts = (spec.points || []).slice(0, 12).filter(p => isFinite(+p.x) && isFinite(+p.y));
@@ -348,8 +425,8 @@ function plotSvg(spec) {
   let g = "";
   for (let x = Math.ceil(xmin / gx) * gx; x <= xmax + 1e-9; x += gx) { const X = sx(x).toFixed(1); g += `<line x1="${X}" y1="${m}" x2="${X}" y2="${H - m}" stroke="var(--line)"/>`; if (Math.abs(x) > 1e-9) g += `<text x="${X}" y="${Math.min(H - m + 16, Math.max(m + 12, sy(0) + 16))}" text-anchor="middle">${+x.toFixed(4)}</text>`; }
   for (let y = Math.ceil(ymin / gy) * gy; y <= ymax + 1e-9; y += gy) { const Y = sy(y).toFixed(1); g += `<line x1="${m}" y1="${Y}" x2="${W - m}" y2="${Y}" stroke="var(--line)"/>`; if (Math.abs(y) > 1e-9) g += `<text x="${Math.min(W - m - 4, Math.max(m + 4, sx(0) - 6))}" y="${(+Y + 4).toFixed(1)}" text-anchor="end">${+y.toFixed(4)}</text>`; }
-  const ax = (xmin <= 0 && xmax >= 0) ? `<line x1="${sx(0)}" y1="${m - 6}" x2="${sx(0)}" y2="${H - m}" stroke="var(--ink)" stroke-width="1.4"/><text x="${sx(0) + 8}" y="${m + 4}" font-style="italic">y</text>` : "";
-  const ay = (ymin <= 0 && ymax >= 0) ? `<line x1="${m}" y1="${sy(0)}" x2="${W - m + 6}" y2="${sy(0)}" stroke="var(--ink)" stroke-width="1.4"/><text x="${W - m + 2}" y="${sy(0) - 8}" font-style="italic">x</text><text x="${sx(0) - 6}" y="${sy(0) + 16}" text-anchor="end">0</text>` : "";
+  const ax = (xmin <= 0 && xmax >= 0) ? `<line x1="${sx(0)}" y1="${m - 6}" x2="${sx(0)}" y2="${H - m}" stroke="var(--ink)" stroke-width="2.2" filter="url(#chalk)"/><text x="${sx(0) + 8}" y="${m + 4}" font-style="italic">y</text>` : "";
+  const ay = (ymin <= 0 && ymax >= 0) ? `<line x1="${m}" y1="${sy(0)}" x2="${W - m + 6}" y2="${sy(0)}" stroke="var(--ink)" stroke-width="2.2" filter="url(#chalk)"/><text x="${W - m + 2}" y="${sy(0) - 8}" font-style="italic">x</text><text x="${sx(0) - 6}" y="${sy(0) + 16}" text-anchor="end">0</text>` : "";
   let curves = "";
   for (const f of fns) {
     if (!f.fn) continue;
@@ -359,10 +436,10 @@ function plotSvg(spec) {
       if (!isFinite(y) || y < ymin - (ymax - ymin) || y > ymax + (ymax - ymin)) { pen = false; continue; }
       d += (pen ? "L" : "M") + sx(x).toFixed(1) + " " + sy(y).toFixed(1); pen = true;
     }
-    curves += `<path d="${d}" fill="none" stroke="${f.color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+    curves += `<path d="${d}" fill="none" stroke="${f.color}" stroke-width="3.6" opacity=".95" stroke-linejoin="round" stroke-linecap="round"/>`;
   }
-  const dots = pts.map(p => `<circle cx="${sx(+p.x)}" cy="${sy(+p.y)}" r="5.5" fill="var(--ink)"/>${p.label ? `<text x="${sx(+p.x) + 9}" y="${sy(+p.y) - 9}" font-weight="600">${esc(p.label)}</text>` : ""}`).join("");
-  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="График" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--mute)"><defs><clipPath id="cp"><rect x="${m}" y="${m}" width="${W - 2 * m}" height="${H - 2 * m}"/></clipPath></defs>${g}${ax}${ay}<g clip-path="url(#cp)">${curves}</g><g fill="var(--ink)">${dots}</g></svg>`;
+  const dots = pts.map(p => `<circle cx="${sx(+p.x)}" cy="${sy(+p.y)}" r="6" fill="#fffbe8"/>${p.label ? `<text x="${sx(+p.x) + 9}" y="${sy(+p.y) - 9}" font-weight="600">${esc(p.label)}</text>` : ""}`).join("");
+  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="График" font-family="Caveat, Neucha, cursive" font-size="20" fill="var(--mute)"><defs><filter id="chalk" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter><clipPath id="cp"><rect x="${m}" y="${m}" width="${W - 2 * m}" height="${H - 2 * m}"/></clipPath></defs>${g}${ax}${ay}<g clip-path="url(#cp)" filter="url(#chalk)">${curves}</g><g fill="var(--ink)">${dots}</g></svg>`;
   const legend = fns.map(f => f.fn ? `<span><i style="background:${f.color}"></i>${esc(f.label)}</span>` : `<span>Не понял формулу: ${esc(f.bad)}</span>`).join("");
   return `<div class="plot">${svg}${legend ? `<div class="legend">${legend}</div>` : ""}</div>`;
 }
