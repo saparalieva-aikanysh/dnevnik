@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Математика">
 <meta name="robots" content="noindex, nofollow">
@@ -330,6 +330,8 @@ body{background:
 .nb-t:disabled{opacity:.5}
 .nb-sheet{position:relative;flex:1;border-radius:6px;overflow:hidden;background:#fdfcf7;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 .nb-sheet canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.nb,.nb *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.nb-sheet{touch-action:none;overscroll-behavior:contain}
 .board .sheetimg{max-width:100%;border-radius:8px;border:3px solid rgba(255,255,255,.25);display:block;margin:4px 0 12px}
 </style>
 <script type="module">
@@ -507,10 +509,20 @@ $("hist").addEventListener("click", e => { const b = e.target.closest("button");
 $("copy").textContent = "Копировать";
 $("copy").addEventListener("click", async () => { const s = screens[current]; if (!s) return; try { await navigator.clipboard.writeText(`${s.title}\n\n${s.body}`); $("copy").textContent = "Скопировано"; setTimeout(() => $("copy").textContent = "Копировать", 1500); } catch {} });
 
+let lastBoardAt = 0, lastNudgeAt = 0;
+const MATHY = /\d\s*[+\-−×·*/=^²³]|[xyх]\s*[=²³^]|[=<>]\s*-?\d|график|функци|уравнени|координат|парабол|прям(ая|ую|ой)|точк[аиу]|таблиц|задач|пример|подставь|реши|вычисли|построй/i;
+function maybeNudgeBoard(text) {
+  if (!conv || paused) return;
+  const now = Date.now();
+  if (!MATHY.test(text || "") || now - lastBoardAt < 25000 || now - lastNudgeAt < 40000) return;
+  lastNudgeAt = now;
+  try { conv.sendContextualUpdate("Напоминание: ты сейчас говоришь о математике, а на доске этого нет. Арсен на слух формулы не удержит. Прямо сейчас вызови show_on_screen: условие, формулы, шаги, таблицу значений, а для графиков — plot. Если просишь его что-то решить или построить — вызови open_notebook. Не говори об этом напоминании вслух."); } catch {}
+}
 function showOnScreen(p) {
   const time = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
   screens.push({ title: String(p?.title ?? ""), body: String(p?.body_markdown ?? ""), mermaid: String(p?.mermaid ?? ""), plot: p?.plot ? String(p.plot) : "", img: p?.img || "", time });
   render(screens.length - 1);
+  lastBoardAt = Date.now();
   return "Показано на доске";
 }
 window.__show = showOnScreen;
@@ -538,11 +550,11 @@ async function start(resume) {
       onConnect: () => { $("conn").textContent = "на занятии"; pill.classList.add("on"); say("sys", resume ? "Снова на связи" : "Занятие началось"); },
       onDisconnect: (d) => { const byAgent = d && d.reason === "agent"; if (!userStopped && retries < 3 && !byAgent) { retries++; say("sys", "Связь прервалась, переподключаюсь…"); log.dataset.tail = transcript.slice(-12).join("\n"); stop(true, true).then(() => start(true)); } else stop(true); },
       onError: m => say("sys", "Ошибка: " + m),
-      onMessage: ({ message, role, source }) => say((role || source) === "user" ? "user" : "agent", message),
+      onMessage: ({ message, role, source }) => { const who = (role || source) === "user" ? "user" : "agent"; say(who, message); if (who === "agent") maybeNudgeBoard(message); },
       onModeChange: ({ mode }) => { conv && (conv._mode = mode); orb.classList.toggle("user", mode !== "speaking"); if (!paused) stateEl.textContent = mode === "speaking" ? "Репетитор говорит" : (muted ? "Микрофон выключен" : "Слушаю тебя"); }
     });
     if (resume && tail) { try { conv.sendContextualUpdate("Это продолжение занятия после обрыва связи. Не здоровайся заново, продолжи с того же места. Последние реплики:\n" + tail); } catch {} }
-    else { retries = 0; startedAt = Date.now(); clearTimeout(breakTimer); breakTimer = setTimeout(() => { try { conv && conv.sendContextualUpdate("Прошло 30 минут занятия. Когда закончите текущую задачу, предложи Арсену короткий перерыв."); } catch {} }, 30 * 60000); }
+    else { lastBoardAt = Date.now(); try { conv.sendContextualUpdate("Правило этого планшета: всё, что ты объясняешь или задаёшь, сразу выводи на доску через show_on_screen — до того, как начнёшь говорить. Каждую новую задачу, формулу, правило, таблицу значений и график — на доску. Когда просишь Арсена что-то решить, записать или построить — открывай ему тетрадь через open_notebook (axes \"true\" для графиков)."); } catch {} retries = 0; startedAt = Date.now(); clearTimeout(breakTimer); breakTimer = setTimeout(() => { try { conv && conv.sendContextualUpdate("Прошло 30 минут занятия. Когда закончите текущую задачу, предложи Арсену короткий перерыв."); } catch {} }, 30 * 60000); }
     if (!paused) { orb.classList.remove("off"); stage.classList.remove("off"); }
     startBtn.textContent = "Закончить"; startBtn.classList.add("stop");
     muteBtn.disabled = false; pauseBtn.disabled = false; startBtn.disabled = false; animate();
@@ -661,29 +673,60 @@ function drawStroke(g, s) {
 const widthFn = kind => kind === "eraser" ? () => 26 : p => 1.8 + 2.6 * (p || 0.5);
 function redraw() { const g = ink.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); for (const s of strokes) drawStroke(g, s); }
 const pos = e => { const r = ink.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, e.pressure || 0.5]; };
+// Ввод: на планшете — Touch Events (на iPad Apple Pencil через Pointer Events обрывается системными жестами),
+// мышь — Pointer Events. Ладонь игнорируется, если хоть раз писали стилусом.
+const HAS_TOUCH = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+const active = new Map();
+function begin(id, x, y, pr) {
+  const s = { kind: tool.kind, color: tool.color, w: widthFn(tool.kind), pts: [[x, y, pr]], id };
+  active.set(id, s); strokes.push(s); redraw();
+}
+function extend(id, x, y, pr) {
+  const s = active.get(id); if (!s) return;
+  const last = s.pts[s.pts.length - 1]; if (Math.abs(last[0] - x) + Math.abs(last[1] - y) < 0.4) return;
+  const p = [x, y, pr]; s.pts.push(p);
+  const g = ink.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); drawStroke(g, { ...s, pts: [last, p] });
+}
+const finish = id => active.delete(id);
+const tpos = t => { const r = ink.getBoundingClientRect(); return [t.clientX - r.left, t.clientY - r.top]; };
+const isPen = t => t.touchType === "stylus";
+const tPress = t => isPen(t) ? (t.force > 0 ? Math.min(1, t.force) : 0.5) : 0.5;
+ink.addEventListener("touchstart", e => {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (isPen(t)) { if (!penSeen) { penSeen = true; for (const [id, s] of active) if (!s.pen) { strokes.splice(strokes.indexOf(s), 1); active.delete(id); } redraw(); } }
+    else if (penSeen) continue;
+    const [x, y] = tpos(t); begin("t" + t.identifier, x, y, tPress(t)); active.get("t" + t.identifier).pen = isPen(t);
+  }
+}, { passive: false });
+ink.addEventListener("touchmove", e => {
+  e.preventDefault();
+  for (const t of e.changedTouches) { const [x, y] = tpos(t); extend("t" + t.identifier, x, y, tPress(t)); }
+}, { passive: false });
+const tEnd = e => { e.preventDefault(); for (const t of e.changedTouches) finish("t" + t.identifier); };
+ink.addEventListener("touchend", tEnd, { passive: false }); ink.addEventListener("touchcancel", tEnd, { passive: false });
+const pPos = e => { const r = ink.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, e.pressure || 0.5]; };
 ink.addEventListener("pointerdown", e => {
-  if (e.pointerType === "pen") penSeen = true;
-  if (penSeen && e.pointerType === "touch") return;
-  e.preventDefault(); ink.setPointerCapture(e.pointerId);
-  cur = { kind: tool.kind, color: tool.color, w: widthFn(tool.kind), pts: [pos(e)], id: e.pointerId };
-  strokes.push(cur); redraw();
+  if (HAS_TOUCH && e.pointerType !== "mouse") return;
+  e.preventDefault(); try { ink.setPointerCapture(e.pointerId); } catch {}
+  const [x, y, pr] = pPos(e); begin("p" + e.pointerId, x, y, pr);
 });
 ink.addEventListener("pointermove", e => {
-  if (!cur || e.pointerId !== cur.id) return; e.preventDefault();
-  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-  const g = ink.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  for (const ev of evs) { const p = pos(ev); const last = cur.pts[cur.pts.length - 1]; cur.pts.push(p); drawStroke(g, { ...cur, pts: [last, p] }); }
+  if (!active.has("p" + e.pointerId)) return; e.preventDefault();
+  for (const ev of (e.getCoalescedEvents ? e.getCoalescedEvents() : [e])) { const [x, y, pr] = pPos(ev); extend("p" + e.pointerId, x, y, pr); }
 });
-const endStroke = e => { if (cur && e.pointerId === cur.id) cur = null; };
-ink.addEventListener("pointerup", endStroke); ink.addEventListener("pointercancel", endStroke);
+const pEnd = e => finish("p" + e.pointerId);
+ink.addEventListener("pointerup", pEnd); ink.addEventListener("pointercancel", pEnd);
+nb.addEventListener("touchmove", e => { if (e.target === ink || !e.target.closest("button")) e.preventDefault(); }, { passive: false });
+nb.addEventListener("gesturestart", e => e.preventDefault());
 document.querySelectorAll(".nb-b").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll(".nb-b").forEach(x => x.classList.remove("on")); b.classList.add("on");
   tool = { kind: b.dataset.tool, color: b.dataset.color };
 }));
-$("nbundo").addEventListener("click", () => { strokes.pop(); redraw(); });
+$("nbundo").addEventListener("click", () => { active.clear(); strokes.pop(); redraw(); });
 $("nbclear").addEventListener("click", () => { if (!strokes.length) return; const b = $("nbclear"); if (b.dataset.c !== "1") { b.dataset.c = "1"; b.textContent = "Точно?"; setTimeout(() => { b.dataset.c = ""; b.textContent = "Очистить"; }, 2500); return; } b.dataset.c = ""; b.textContent = "Очистить"; strokes = []; redraw(); });
 $("nbgrid").addEventListener("click", () => { axes = !axes; $("nbgrid").textContent = axes ? "Оси: вкл" : "Оси: выкл"; drawBg(); });
-function openNotebook(withAxes) { nb.hidden = false; if (withAxes !== undefined) { axes = withAxes; $("nbgrid").textContent = axes ? "Оси: вкл" : "Оси: выкл"; } requestAnimationFrame(sizeCanvases); return "Тетрадь открыта"; }
+function openNotebook(withAxes) { lastBoardAt = Date.now(); nb.hidden = false; if (withAxes !== undefined) { axes = withAxes; $("nbgrid").textContent = axes ? "Оси: вкл" : "Оси: выкл"; } requestAnimationFrame(sizeCanvases); return "Тетрадь открыта"; }
 $("nbopen").addEventListener("click", () => openNotebook());
 $("nbclose").addEventListener("click", () => { nb.hidden = true; });
 addEventListener("resize", () => { if (!nb.hidden) sizeCanvases(); });
