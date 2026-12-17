@@ -468,7 +468,7 @@ class FsVoiceSession {
     return out.buffer;
   }
   beginSpeech() {
-    this.speech = true; this.above = 0; this.below = 0; this.speechFrames = 0;
+    this.speech = true; this.above = 0; this.below = 0; this.speechFrames = 0; this.nudges = 0; clearTimeout(this.idleTimer);
     if (this.isPlaying() || this.turnAbort) this.interrupt();
     this.openAsr();
     for (const p of this.preroll) this.sendAsr(p); this.preroll = [];
@@ -575,10 +575,34 @@ class FsVoiceSession {
     } catch (e) { if (e.name !== "AbortError") { this.o.onError && this.o.onError("Не удалось получить ответ"); } }
     finally { if (this.turnAbort === ac) this.turnAbort = null; if (!this.isPlaying() && this.activeReqs.size === 0) this.setMode("listening"); }
   }
-  setMode(m) { if (m === this.mode) return; this.mode = m; this.o.onModeChange && this.o.onModeChange({ mode: m }); }
+  setMode(m) {
+    if (m !== "listening") clearTimeout(this.idleTimer);
+    if (m === this.mode) return; this.mode = m; this.o.onModeChange && this.o.onModeChange({ mode: m });
+    if (m === "listening") this.armIdle();
+  }
+  // ----- проактивность: если ученик молчит после реплики репетитора, репетитор сам подталкивает его (не больше двух раз подряд) -----
+  armIdle() {
+    clearTimeout(this.idleTimer);
+    if (this.closed || (this.nudges || 0) >= 2) return;
+    const nbOpen = !document.getElementById("nb").hidden;
+    const wait = nbOpen ? 75000 : (this.nudges ? 15000 : 9000);
+    this.idleTimer = setTimeout(() => this.nudge(nbOpen), wait);
+  }
+  nudge(nbOpen) {
+    if (this.closed || this.speech || this.turnAbort || this.isPlaying() || this.mode !== "listening") return;
+    if (this.muted || (typeof paused !== "undefined" && paused)) { this.armIdle(); return; }
+    this.nudges = (this.nudges || 0) + 1;
+    const hint = nbOpen
+      ? "Ученик уже больше минуты работает в тетради и молчит. Одной короткой фразой спроси, как успехи, и напомни нажать «Проверь», когда будет готов. Не подсказывай решение."
+      : this.nudges === 1
+        ? "Ученик молчит несколько секунд после твоей реплики. Одной короткой дружелюбной фразой подтолкни его: переформулируй вопрос проще или предложи маленькую подсказку. Не повторяй вопрос слово в слово."
+        : "Ученик всё ещё молчит. Одной фразой спроси, здесь ли он и нужна ли подсказка, и скажи, что можно ответить голосом или написать. Потом жди.";
+    this.ctxQueue.push(hint + " Это сообщение от планшета — не упоминай его.");
+    this.turn({});
+  }
   fail(reason) { if (this.closed) return; this.close(); this.o.onDisconnect && this.o.onDisconnect({ reason }); }
   close() {
-    this.closed = true; this.interrupt();
+    this.closed = true; clearTimeout(this.idleTimer); this.interrupt();
     try { this.proc && (this.proc.onaudioprocess = null, this.proc.disconnect()); } catch {}
     try { this.src && this.src.disconnect(); } catch {}
     try { this.stream && this.stream.getTracks().forEach((t) => t.stop()); } catch {}
@@ -586,7 +610,7 @@ class FsVoiceSession {
     try { this.out && this.out.disconnect(); } catch {}
   }
   // ----- public API (как у ElevenLabs) -----
-  sendUserMessage(text) { this.turn({ text: String(text) }); }
+  sendUserMessage(text) { this.nudges = 0; this.turn({ text: String(text) }); }
   sendContextualUpdate(text) { this.ctxQueue.push(String(text)); }
   async endSession() { if (this.closed) return; this.close(); this.o.onDisconnect && this.o.onDisconnect({ reason: "user" }); }
   setMicMuted(m) { this.muted = !!m; }
