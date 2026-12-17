@@ -81,7 +81,7 @@ button,input{font:inherit;color:inherit}
     <p class="hint" id="rhint" hidden>Имя и email родителя нужны для входа: по ним ты будешь входить с любого устройства. Пароль — от 8 символов, запомни его. Код приглашения даёт тот, кто тебя позвал.</p>
     <button class="btn main" type="submit" id="gbtn">Войти</button>
     <div class="err" id="lerr" role="alert"></div>
-    <div class="lock"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Твой прогресс видишь только ты и родители. Разговоры не сохраняются у голосового провайдера</div>
+    <div class="lock"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Твой прогресс видишь только ты и родители. Голос — Freedom Speech</div>
   </form>
 </div>
 
@@ -395,6 +395,206 @@ async function call(body) {
   return j;
 }
 
+// ---------- Голос: Freedom Speech (распознавание + синтез) и мозг репетитора ----------
+// Same interface the page used with ElevenLabs: startSession({...callbacks}) -> { sendUserMessage, sendContextualUpdate, endSession, setMicMuted, setVolume, getInputVolume, getOutputVolume }
+const VOICE_WS = SB_URL.replace(/^http/, "ws") + "/functions/v1/tutor-voice";
+const BRAIN = SB_URL + "/functions/v1/tutor-brain";
+let sharedCtx = null;
+function audioCtx() { if (!sharedCtx) sharedCtx = new (window.AudioContext || window.webkitAudioContext)(); if (sharedCtx.state === "suspended") sharedCtx.resume().catch(() => {}); return sharedCtx; }
+function primeAudio() { try { const c = audioCtx(); const b = c.createBuffer(1, 1, 22050); const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch {} }
+const LAT = { x: "икс", y: "игрек", a: "а", b: "бэ", c: "цэ", k: "ка", n: "эн", m: "эм", p: "пэ", d: "дэ" };
+function speakable(t) {
+  t = t.replace(/```[\s\S]*?```/g, " ").replace(/\[(.*?)\]\((.*?)\)/g, "$1").replace(/[*_#`|>~]/g, " ");
+  t = t.replace(/²/g, " в квадрате").replace(/³/g, " в кубе").replace(/\^2\b/g, " в квадрате").replace(/\^3\b/g, " в кубе")
+    .replace(/\s[−–-]\s/g, " минус ").replace(/(^|[\s(])[−-](?=\d|[a-z])/gi, "$1минус ").replace(/\s?\+\s?/g, " плюс ").replace(/\s?=\s?/g, " равно ")
+    .replace(/\s?[×·]\s?/g, " умножить на ").replace(/(\d)\s?\/\s?(\d)/g, "$1 делить на $2")
+    .replace(/(\d)([xyabcknmpd])(?![A-Za-z])/g, "$1 $2").replace(/(^|[^A-Za-z])([xyabcknmpd])(?=[^A-Za-z]|$)/g, (m0, pre, l) => pre + (LAT[l] || l));
+  return t.replace(/\s+/g, " ").trim();
+}
+
+class FsVoiceSession {
+  constructor(o) {
+    this.o = o; this.token = o.dynamicVariables.learner_token; this.name = o.dynamicVariables.child_name;
+    this.mode = "listening"; this.muted = false; this.closed = false; this.ctxQueue = []; this.turnAbort = null;
+    this.inVol = 0; this.noise = 0.008; this.speech = false; this.above = 0; this.below = 0; this.speechFrames = 0; this.preroll = [];
+    this.asr = null; this.asrReady = false; this.asrBuf = []; this.waitFinal = null;
+    this.tts = null; this.ttsQueue = []; this.reqSeq = 0; this.activeReqs = new Set(); this.sources = new Set(); this.playEnd = 0; this.sentBuf = "";
+  }
+  async init() {
+    const ctx = audioCtx();
+    this.ctx = ctx;
+    this.out = ctx.createGain(); this.analyser = ctx.createAnalyser(); this.analyser.fftSize = 512;
+    this.out.connect(this.analyser); this.analyser.connect(ctx.destination);
+    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    this.src = ctx.createMediaStreamSource(this.stream);
+    this.proc = ctx.createScriptProcessor(2048, 1, 1);
+    this.proc.onaudioprocess = (e) => this.onAudio(e.inputBuffer.getChannelData(0));
+    this.src.connect(this.proc); this.proc.connect(ctx.destination);
+    this.openTts();
+    this.o.onConnect && this.o.onConnect();
+    this.setMode("listening");
+  }
+  // ----- mic + VAD -----
+  onAudio(f) {
+    if (this.closed) return;
+    let sum = 0; for (let i = 0; i < f.length; i++) sum += f[i] * f[i];
+    const rms = Math.sqrt(sum / f.length); this.inVol = Math.min(1, rms * 8);
+    if (this.muted) { if (this.speech) this.endSpeech(true); return; }
+    const pcm = this.toPcm16(f);
+    const playing = this.isPlaying();
+    const start = playing ? Math.max(0.045, this.noise * 6) : Math.max(0.014, this.noise * 3);
+    if (!this.speech) {
+      this.preroll.push(pcm); if (this.preroll.length > 8) this.preroll.shift();
+      if (rms > start) { if (++this.above >= (playing ? 8 : 3)) this.beginSpeech(); }
+      else { this.above = 0; if (!playing) this.noise = this.noise * 0.97 + rms * 0.03; }
+    } else {
+      this.sendAsr(pcm); this.speechFrames++;
+      if (rms < Math.max(0.01, this.noise * 2)) { if (++this.below >= 19) this.endSpeech(false); } else this.below = 0;
+      if (this.speechFrames > 1400) this.endSpeech(false);
+    }
+  }
+  toPcm16(f) {
+    const ratio = this.ctx.sampleRate / 16000, n = Math.floor(f.length / ratio), out = new Int16Array(n);
+    for (let i = 0; i < n; i++) { const s = f[Math.floor(i * ratio)]; out[i] = Math.max(-1, Math.min(1, s)) * 32767; }
+    return out.buffer;
+  }
+  beginSpeech() {
+    this.speech = true; this.above = 0; this.below = 0; this.speechFrames = 0;
+    if (this.isPlaying() || this.turnAbort) this.interrupt();
+    this.openAsr();
+    for (const p of this.preroll) this.sendAsr(p); this.preroll = [];
+    this.setMode("listening");
+  }
+  endSpeech(discard) {
+    this.speech = false; this.below = 0;
+    const frames = this.speechFrames; this.speechFrames = 0;
+    if (discard || frames < 5) { this.asrSendJson({ type: "stop" }); this.waitFinal = null; return; }
+    this.setMode("thinking");
+    const p = new Promise((res) => { this.waitFinal = res; setTimeout(() => res(""), 5000); });
+    this.asrSendJson({ type: "stop" });
+    p.then((text) => { this.waitFinal = null; text = (text || "").trim(); if (text.length < 2) { this.setMode("listening"); return; } this.o.onMessage && this.o.onMessage({ message: text, role: "user" }); this.turn({ text }); });
+  }
+  openAsr() {
+    if (this.asr && (this.asr.readyState === 0 || this.asr.readyState === 1)) return;
+    this.asrReady = false; this.asrBuf = [];
+    const ws = new WebSocket(`${VOICE_WS}?kind=asr&t=${this.token}`); ws.binaryType = "arraybuffer"; this.asr = ws;
+    ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.type === "ready") { this.asrReady = true; for (const b of this.asrBuf) ws.send(b); this.asrBuf = []; }
+      else if (m.type === "final") { if (this.waitFinal) this.waitFinal(m.text || ""); }
+      else if (m.type === "error") console.warn("asr", m.message); };
+    ws.onclose = () => { if (this.asr === ws) { this.asr = null; this.asrReady = false; } if (this.waitFinal) this.waitFinal(""); };
+  }
+  sendAsr(buf) { const ws = this.asr; if (!ws) return; if (ws.readyState === 1 && this.asrReady) ws.send(buf); else if (this.asrBuf.length < 300) this.asrBuf.push(buf); }
+  asrSendJson(o) { const ws = this.asr; if (!ws) return; const s = JSON.stringify(o); if (ws.readyState === 1 && this.asrReady) ws.send(s); else this.asrBuf.push(s); }
+  // ----- TTS -----
+  openTts() {
+    if (this.closed) return null;
+    if (this.tts && (this.tts.readyState === 0 || this.tts.readyState === 1)) return this.tts;
+    const ws = new WebSocket(`${VOICE_WS}?kind=tts&t=${this.token}`); this.tts = ws; this.ttsQueue = [];
+    ws.onopen = () => { for (const q of this.ttsQueue) ws.send(q); this.ttsQueue = []; };
+    ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.type === "audio_chunk" && this.activeReqs.has(m.requestId)) this.playChunk(m.audio, m.sampleRate || 24000);
+      else if (m.type === "audio_end" || m.type === "cancelled" || m.type === "error") { this.activeReqs.delete(m.requestId); if (m.type === "error") console.warn("tts", m.message || m.code); } };
+    ws.onclose = () => { if (this.tts === ws) this.tts = null; };
+    return ws;
+  }
+  say(text) {
+    const t = speakable(text); if (!t || this.closed) return;
+    const id = "r" + (++this.reqSeq); this.activeReqs.add(id);
+    const msg = JSON.stringify({ type: "synthesize", text: t, requestId: id });
+    const ws = this.openTts(); if (!ws) return;
+    if (ws.readyState === 1) ws.send(msg); else this.ttsQueue.push(msg);
+    this.setMode("speaking");
+  }
+  playChunk(b64, rate) {
+    const bin = atob(b64), n = bin.length >> 1, buf = this.ctx.createBuffer(1, n, rate), ch = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v >= 32768) v -= 65536; ch[i] = v / 32768; }
+    const s = this.ctx.createBufferSource(); s.buffer = buf; s.connect(this.out);
+    const at = Math.max(this.ctx.currentTime + 0.03, this.playEnd); s.start(at); this.playEnd = at + buf.duration;
+    this.sources.add(s); this.setMode("speaking");
+    s.onended = () => { this.sources.delete(s); if (!this.isPlaying() && !this.turnAbort && this.activeReqs.size === 0) this.setMode("listening"); };
+  }
+  isPlaying() { return this.sources.size > 0 || this.playEnd > (this.ctx ? this.ctx.currentTime : 0); }
+  stopAudio() {
+    for (const s of this.sources) { try { s.stop(); } catch {} } this.sources.clear(); this.playEnd = 0;
+    for (const id of this.activeReqs) { try { this.tts && this.tts.readyState === 1 && this.tts.send(JSON.stringify({ type: "cancel", requestId: id })); } catch {} }
+    this.activeReqs.clear(); this.ttsQueue = []; this.sentBuf = "";
+  }
+  interrupt() { this.stopAudio(); if (this.turnAbort) { this.turnAbort.abort(); this.turnAbort = null; } }
+  // ----- brain -----
+  feedText(d, flush) {
+    this.sentBuf += d || "";
+    for (;;) {
+      const m = this.sentBuf.match(/^([\s\S]*?[.!?…:;](?=\s|$))\s*/);
+      if (!m || (m[1].length < 30 && !flush && this.sentBuf.length < 220)) break;
+      this.say(m[1]); this.sentBuf = this.sentBuf.slice(m[0].length);
+    }
+    if (flush && this.sentBuf.trim()) { this.say(this.sentBuf); this.sentBuf = ""; }
+    else if (this.sentBuf.length > 260) { this.say(this.sentBuf); this.sentBuf = ""; }
+  }
+  async turn(payload) {
+    if (this.closed) return;
+    if (this.turnAbort) this.interrupt();
+    const ac = new AbortController(); this.turnAbort = ac;
+    const context = this.ctxQueue.splice(0);
+    this.setMode("thinking");
+    try {
+      const r = await fetch(BRAIN, { method: "POST", signal: ac.signal, headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ learner_token: this.token, context, ...payload }) });
+      if (r.status === 401) { this.fail("session"); return; }
+      if (!r.ok || !r.body) throw new Error("brain " + r.status);
+      const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "", full = "";
+      for (;;) {
+        const { value, done } = await reader.read(); if (done) break;
+        buf += dec.decode(value, { stream: true }); let i;
+        while ((i = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.trim()) continue;
+          let ev; try { ev = JSON.parse(line); } catch { continue; }
+          if (ev.t === "text") this.feedText(ev.d, false);
+          else if (ev.t === "flush") this.feedText("", true);
+          else if (ev.t === "tool") { try { const fn = this.o.clientTools && this.o.clientTools[ev.name]; fn && fn(ev.input || {}); } catch {} }
+          else if (ev.t === "end") full = ev.text || "";
+          else if (ev.t === "error") console.warn("brain", ev.d);
+        }
+      }
+      this.feedText("", true);
+      if (full) { this.o.onMessage && this.o.onMessage({ message: full, role: "agent" }); }
+    } catch (e) { if (e.name !== "AbortError") { this.o.onError && this.o.onError("Не удалось получить ответ"); } }
+    finally { if (this.turnAbort === ac) this.turnAbort = null; if (!this.isPlaying() && this.activeReqs.size === 0) this.setMode("listening"); }
+  }
+  setMode(m) { if (m === this.mode) return; this.mode = m; this.o.onModeChange && this.o.onModeChange({ mode: m }); }
+  fail(reason) { if (this.closed) return; this.close(); this.o.onDisconnect && this.o.onDisconnect({ reason }); }
+  close() {
+    this.closed = true; this.interrupt();
+    try { this.proc && (this.proc.onaudioprocess = null, this.proc.disconnect()); } catch {}
+    try { this.src && this.src.disconnect(); } catch {}
+    try { this.stream && this.stream.getTracks().forEach((t) => t.stop()); } catch {}
+    try { this.asr && this.asr.close(); } catch {} try { this.tts && this.tts.close(); } catch {}
+    try { this.out && this.out.disconnect(); } catch {}
+  }
+  // ----- public API (как у ElevenLabs) -----
+  sendUserMessage(text) { this.turn({ text: String(text) }); }
+  sendContextualUpdate(text) { this.ctxQueue.push(String(text)); }
+  async endSession() { if (this.closed) return; this.close(); this.o.onDisconnect && this.o.onDisconnect({ reason: "user" }); }
+  setMicMuted(m) { this.muted = !!m; }
+  setVolume({ volume }) { if (this.out) this.out.gain.value = volume; if (volume === 0) this.stopAudio(); }
+  getInputVolume() { return this.muted ? 0 : this.inVol; }
+  getOutputVolume() { if (!this.analyser) return 0; const a = new Uint8Array(this.analyser.fftSize); this.analyser.getByteTimeDomainData(a); let s = 0; for (const v of a) { const x = (v - 128) / 128; s += x * x; } return Math.min(1, Math.sqrt(s / a.length) * 4); }
+}
+const Conversation = {
+  async startSession(o) {
+    const s = new FsVoiceSession(o);
+    await s.init();
+    setTimeout(() => {
+      if (s.closed) return;
+      const resume = s.ctxQueue.some((c) => c.startsWith("Это продолжение занятия"));
+      const greeting = `Привет, ${s.name}! Я твой репетитор по математике. Сейчас посмотрю, на чём мы остановились, и начнём.`;
+      if (!resume) { s.say(greeting); o.onMessage && o.onMessage({ message: greeting, role: "agent" }); }
+      s.turn({ start: true, resume, greeting });
+    }, 60);
+    return s;
+  },
+};
+
 const stage = $("stage"), pill = $("pill");
 const log = $("log"), orb = $("orb"), stateEl = $("state"), startBtn = $("start"), muteBtn = $("mute"), pauseBtn = $("pause");
 const screens = []; let current = -1, conv = null, muted = false, raf = 0;
@@ -566,29 +766,26 @@ function animate() {
   raf = requestAnimationFrame(animate);
 }
 async function start(resume) {
-  startBtn.disabled = true; userStopped = false; stateEl.textContent = resume ? "Связь прервалась — переподключаюсь…" : "Подключаюсь…";
+  primeAudio(); startBtn.disabled = true; userStopped = false; stateEl.textContent = resume ? "Связь прервалась — переподключаюсь…" : "Подключаюсь…";
   const tail = resume ? log.dataset.tail || "" : "";
   try {
     let sess;
     try { sess = await call({}); }
     catch (err) { if (String(err.message).includes("минут")) { stateEl.textContent = "На сегодня занятия закончились"; say("sys", err.message); startBtn.disabled = false; return; } throw err; }
-    const { signed_url } = sess; learnerToken = sess.learner_token; if (sess.child_name) setName(sess.child_name);
+    learnerToken = sess.learner_token; if (sess.child_name) setName(sess.child_name);
     limitTimers.forEach(clearTimeout); limitTimers = [];
     const msLeft = new Date(sess.expires_at).getTime() - Date.now();
     if (msLeft > 6 * 60000) limitTimers.push(setTimeout(() => { say("sys", "До конца времени на сегодня 5 минут"); try { conv && conv.sendContextualUpdate("На сегодня у ученика осталось 5 минут. Помоги закончить текущую задачу, коротко подведи итог и вызови save_session."); } catch {} }, msLeft - 5 * 60000));
     limitTimers.push(setTimeout(() => { if (conv) { say("sys", "Время на сегодня закончилось. Возвращайся завтра!"); userStopped = true; stop(false); } }, Math.max(0, msLeft)));
     await navigator.mediaDevices.getUserMedia({ audio: true });
-    const { Conversation } = await import("https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.38.0/+esm");
     conv = await Conversation.startSession({
-      signedUrl: signed_url,
       dynamicVariables: { child_name: kidName, learner_token: learnerToken },
-      connectionType: "websocket",
       clientTools: { show_on_screen: showOnScreen, open_notebook: (p) => openNotebook(p && (p.axes === true || p.axes === "true")) },
       onConnect: () => { $("conn").textContent = "на занятии"; pill.classList.add("on"); say("sys", resume ? "Снова на связи" : "Занятие началось"); },
       onDisconnect: (d) => { const byAgent = d && d.reason === "agent"; if (!userStopped && retries < 3 && !byAgent) { retries++; say("sys", "Связь прервалась, переподключаюсь…"); log.dataset.tail = transcript.slice(-12).join("\n"); stop(true, true).then(() => start(true)); } else stop(true); },
       onError: m => say("sys", "Ошибка: " + m),
       onMessage: ({ message, role, source }) => { const who = (role || source) === "user" ? "user" : "agent"; say(who, message); if (who === "agent") maybeNudgeBoard(message); },
-      onModeChange: ({ mode }) => { conv && (conv._mode = mode); orb.classList.toggle("user", mode !== "speaking"); if (!paused) stateEl.textContent = mode === "speaking" ? "Репетитор говорит" : (muted ? "Микрофон выключен" : "Слушаю тебя"); }
+      onModeChange: ({ mode }) => { conv && (conv._mode = mode); orb.classList.toggle("user", mode !== "speaking"); if (!paused) stateEl.textContent = mode === "speaking" ? "Репетитор говорит" : mode === "thinking" ? "Думаю…" : (muted ? "Микрофон выключен" : "Слушаю тебя"); }
     });
     if (resume && tail) { try { conv.sendContextualUpdate("Это продолжение занятия после обрыва связи. Не здоровайся заново, продолжи с того же места. Последние реплики:\n" + tail); } catch {} }
     else { lastBoardAt = Date.now(); try { conv.sendContextualUpdate("Правило этого планшета: всё, что ты объясняешь или задаёшь, сразу выводи на доску через show_on_screen — до того, как начнёшь говорить. Каждую новую задачу, формулу, правило, таблицу значений и график — на доску. Когда просишь ученика что-то решить, записать или построить — открывай ему тетрадь через open_notebook (axes \"true\" для графиков)."); } catch {} retries = 0; startedAt = Date.now(); clearTimeout(breakTimer); breakTimer = setTimeout(() => { try { conv && conv.sendContextualUpdate("Прошло 30 минут занятия. Когда закончите текущую задачу, предложи ученику короткий перерыв."); } catch {} }, 30 * 60000); }
