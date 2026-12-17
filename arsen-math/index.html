@@ -1102,7 +1102,7 @@ async function loadProgress() {
     $("hist2").innerHTML = (j.sessions || []).length ? j.sessions.map(s => `<li style="flex-direction:column;align-items:flex-start;gap:2px"><b style="font-weight:800">${new Date(s.created_at).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}${s.minutes ? " · " + s.minutes + " мин" : ""}</b><span style="white-space:normal">${esc(s.topic || "")}</span></li>`).join("") : "<li><span>Пока нет занятий</span></li>";
     if (j.name) setName(j.name);
     const started = (j.progress || []).filter(p => p.status !== "not_started");
-    $("prog").innerHTML = `<li><span>Начато тем: ${started.length} из ${(j.progress || []).length}${typeof j.minutes_left_today === "number" ? ` · сегодня осталось ${j.minutes_left_today} мин` : ""}</span></li>` + started.map(p => `<li><span>${esc(p.title)}</span><span class="prog-st ${p.status}">${ST[p.status] || p.status}</span></li>`).join("");
+    $("prog").innerHTML = `<li><span>Начато тем: ${started.length} из ${(j.progress || []).length}${typeof j.minutes_left_today === "number" && j.daily_limit_min < 600 ? ` · сегодня осталось ${j.minutes_left_today} мин` : ""}</span></li>` + started.map(p => `<li><span>${esc(p.title)}</span><span class="prog-st ${p.status}">${ST[p.status] || p.status}</span></li>`).join("");
   } catch {}
 }
 sb.auth.getSession().then(({ data }) => { if (data.session) loadProgress(); });
