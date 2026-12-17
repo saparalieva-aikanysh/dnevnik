@@ -65,18 +65,23 @@ button,input{font:inherit;color:inherit}
 .field{min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:var(--paper);font-size:16px}
 .field:focus{border-color:var(--clay);outline:none}
 .err{color:var(--clay-ink);font-size:14px;min-height:20px}
+.tabs{display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}.tab{flex:1;min-height:40px;border:0;border-radius:9px;background:transparent;font:inherit;font-weight:500;color:var(--mute);cursor:pointer}.tab.on{background:var(--clay);color:#fff}.hint{font-size:13px;line-height:1.45}.field[hidden],.hint[hidden]{display:none}
 .lock{display:flex;gap:8px;align-items:center;color:var(--mute);font-size:12.5px;margin-top:6px}
 </style>
 <div class="gate" id="gate">
   <form id="login">
     <svg class="mark" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="none" stroke="var(--line)"/><circle cx="14" cy="14" r="8.5" fill="none" stroke="var(--clay)" stroke-opacity=".45"/><circle cx="14" cy="14" r="4.5" fill="var(--clay)"/></svg>
-    <h2>Привет!</h2>
-    <p>Твой репетитор по математике. Войди со своим логином.</p>
-    <input class="field" id="email" type="email" autocomplete="username" placeholder="Email" required>
-    <input class="field" id="pass" type="password" autocomplete="current-password" placeholder="Пароль" required>
-    <button class="btn main" type="submit">Войти</button>
+    <h2 id="gtitle">Привет!</h2>
+    <p id="gsub">Твой репетитор по математике. Войди, чтобы продолжить.</p>
+    <div class="tabs" role="tablist"><button type="button" class="tab on" id="tabIn" role="tab" aria-selected="true">Вход</button><button type="button" class="tab" id="tabReg" role="tab" aria-selected="false">Регистрация</button></div>
+    <input class="field" id="kname" autocomplete="given-name" placeholder="Твоё имя" required maxlength="40">
+    <input class="field" id="pemail" type="email" autocomplete="email" placeholder="Email мамы или папы" required>
+    <input class="field" id="pass" type="password" autocomplete="current-password" placeholder="Пароль" required minlength="8">
+    <input class="field" id="icode" autocomplete="off" placeholder="Код приглашения" hidden>
+    <p class="hint" id="rhint" hidden>Имя и email родителя нужны для входа: по ним ты будешь входить с любого устройства. Пароль — от 8 символов, запомни его. Код приглашения даёт тот, кто тебя позвал.</p>
+    <button class="btn main" type="submit" id="gbtn">Войти</button>
     <div class="err" id="lerr" role="alert"></div>
-    <div class="lock"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Разговоры не сохраняются у голосового провайдера</div>
+    <div class="lock"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Твой прогресс видишь только ты и родители. Разговоры не сохраняются у голосового провайдера</div>
   </form>
 </div>
 
@@ -146,7 +151,7 @@ button,input{font:inherit;color:inherit}
 @media(max-width:600px){.stage{height:200px}.r3{display:none}.log{min-height:40px}}
 </style>
 <section class="voice" aria-label="Голос">
-  <h1 class="hello" id="hello">Привет, <em>Арсен</em></h1>
+  <h1 class="hello" id="hello">Привет, <em id="kidname"></em></h1>
   <p class="sub">Говори голосом или пиши. Формулы и графики появятся на доске.</p>
   <div class="stage off" id="stage">
     <div class="ring r3"></div><div class="ring r2"></div><div class="ring r1"></div>
@@ -345,14 +350,37 @@ const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/su
 const sb = createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "math-tutor-auth" } });
 const gate = (show) => { $("gate").hidden = !show; $("logout").hidden = show; };
 { const { data } = await sb.auth.getSession(); gate(!data.session); }
+let regMode = false;
+function setMode(r) {
+  regMode = r; $("tabIn").classList.toggle("on", !r); $("tabReg").classList.toggle("on", r);
+  $("tabIn").setAttribute("aria-selected", String(!r)); $("tabReg").setAttribute("aria-selected", String(r));
+  $("icode").hidden = !r; $("icode").required = r; $("rhint").hidden = !r; $("gbtn").textContent = r ? "Зарегистрироваться" : "Войти";
+  $("pass").autocomplete = r ? "new-password" : "current-password"; $("lerr").textContent = "";
+  $("gsub").textContent = r ? "Создай свой аккаунт — прогресс будет сохраняться." : "Твой репетитор по математике. Войди, чтобы продолжить.";
+}
+$("tabIn").addEventListener("click", () => setMode(false));
+$("tabReg").addEventListener("click", () => setMode(true));
+try { const s = localStorage.getItem("math-tutor-who"); if (s) { const w = JSON.parse(s); $("kname").value = w.name || ""; $("pemail").value = w.parent || ""; } } catch {}
+let kidName = "";
+try { kidName = localStorage.getItem("math-tutor-name") || ""; } catch {}
+const setName = (n) => { kidName = n || kidName || "друг"; $("kidname").textContent = kidName; try { localStorage.setItem("math-tutor-name", kidName); } catch {} };
+setName(kidName);
 $("login").addEventListener("submit", async e => {
-  e.preventDefault(); $("lerr").textContent = "";
-  const { error } = await sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("pass").value });
-  $("pass").value = "";
-  if (error) { $("lerr").textContent = "Неверный email или пароль"; return; }
-  gate(false); loadProgress();
+  e.preventDefault(); $("lerr").textContent = ""; $("gbtn").disabled = true;
+  const payload = { action: regMode ? "register" : "login", name: $("kname").value.trim(), parent_email: $("pemail").value.trim(), password: $("pass").value, code: $("icode").value.trim() };
+  try {
+    const r = await fetch(FN, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.session) { $("lerr").textContent = j.error || "Не получилось. Попробуй ещё раз"; return; }
+    const { error } = await sb.auth.setSession(j.session);
+    if (error) { $("lerr").textContent = "Не получилось войти"; return; }
+    try { localStorage.setItem("math-tutor-who", JSON.stringify({ name: payload.name, parent: payload.parent_email })); } catch {}
+    $("pass").value = ""; $("icode").value = ""; setName(j.name);
+    gate(false); loadProgress();
+  } catch { $("lerr").textContent = "Нет связи с сервером"; }
+  finally { $("gbtn").disabled = false; }
 });
-$("logout").addEventListener("click", async () => { if (conv) await stop(false); await sb.auth.signOut(); gate(true); });
+$("logout").addEventListener("click", async () => { if (conv) await stop(false); await sb.auth.signOut(); try { localStorage.removeItem("math-tutor-name"); } catch {} kidName = ""; gate(true); });
 
 async function authHeaders() {
   const { data } = await sb.auth.getSession();
@@ -363,15 +391,15 @@ async function call(body) {
   const r = await fetch(FN, { method: "POST", headers: await authHeaders(), body: JSON.stringify(body) });
   if (r.status === 401 || r.status === 403) { await sb.auth.signOut(); gate(true); throw new Error("Нет доступа"); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || "Ошибка сервера");
+  if (!r.ok) throw new Error(j.message || j.error || "Ошибка сервера");
   return j;
 }
 
 const stage = $("stage"), pill = $("pill");
 const log = $("log"), orb = $("orb"), stateEl = $("state"), startBtn = $("start"), muteBtn = $("mute"), pauseBtn = $("pause");
 const screens = []; let current = -1, conv = null, muted = false, raf = 0;
-let transcript = [], userStopped = false, retries = 0, startedAt = 0, breakTimer = 0;
-const say = (role, text) => { const d = document.createElement("div"); d.className = "msg " + role; d.textContent = text; log.append(d); log.scrollTop = log.scrollHeight; if (role !== "sys") transcript.push((role === "user" ? "Арсен: " : "Репетитор: ") + text); };
+let transcript = [], userStopped = false, retries = 0, startedAt = 0, breakTimer = 0, learnerToken = "", limitTimers = [];
+const say = (role, text) => { const d = document.createElement("div"); d.className = "msg " + role; d.textContent = text; log.append(d); log.scrollTop = log.scrollHeight; if (role !== "sys") transcript.push((role === "user" ? kidName + ": " : "Репетитор: ") + text); };
 
 async function saveTranscript(viaPagehide) {
   if (transcript.length < 2) return;
@@ -379,7 +407,7 @@ async function saveTranscript(viaPagehide) {
   const minutes = startedAt ? Math.round((Date.now() - startedAt) / 60000) : 0;
   try {
     const h = await authHeaders();
-    const req = fetch(FN, { method: "POST", keepalive: !!viaPagehide, headers: h, body: JSON.stringify({ action: "finish", transcript: viaPagehide ? text.slice(-25000) : text, minutes }) });
+    const req = fetch(FN, { method: "POST", keepalive: !!viaPagehide, headers: h, body: JSON.stringify({ action: "finish", transcript: viaPagehide ? text.slice(-25000) : text, minutes, learner_token: learnerToken }) });
     if (viaPagehide) return;
     say("sys", "Готовлю итог занятия…");
     const r = await req; const j = await r.json().catch(() => ({}));
@@ -517,7 +545,7 @@ function maybeNudgeBoard(text) {
   const now = Date.now();
   if (!MATHY.test(text || "") || now - lastBoardAt < 25000 || now - lastNudgeAt < 40000) return;
   lastNudgeAt = now;
-  try { conv.sendContextualUpdate("Напоминание: ты сейчас говоришь о математике, а на доске этого нет. Арсен на слух формулы не удержит. Прямо сейчас вызови show_on_screen: условие, формулы, шаги, таблицу значений, а для графиков — plot. Если просишь его что-то решить или построить — вызови open_notebook. Не говори об этом напоминании вслух."); } catch {}
+  try { conv.sendContextualUpdate("Напоминание: ты сейчас говоришь о математике, а на доске этого нет. ученик на слух формулы не удержит. Прямо сейчас вызови show_on_screen: условие, формулы, шаги, таблицу значений, а для графиков — plot. Если просишь его что-то решить или построить — вызови open_notebook. Не говори об этом напоминании вслух."); } catch {}
 }
 function showOnScreen(p) {
   const time = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
@@ -541,11 +569,19 @@ async function start(resume) {
   startBtn.disabled = true; userStopped = false; stateEl.textContent = resume ? "Связь прервалась — переподключаюсь…" : "Подключаюсь…";
   const tail = resume ? log.dataset.tail || "" : "";
   try {
-    const { signed_url } = await call({});
+    let sess;
+    try { sess = await call({}); }
+    catch (err) { if (String(err.message).includes("минут")) { stateEl.textContent = "На сегодня занятия закончились"; say("sys", err.message); startBtn.disabled = false; return; } throw err; }
+    const { signed_url } = sess; learnerToken = sess.learner_token; if (sess.child_name) setName(sess.child_name);
+    limitTimers.forEach(clearTimeout); limitTimers = [];
+    const msLeft = new Date(sess.expires_at).getTime() - Date.now();
+    if (msLeft > 6 * 60000) limitTimers.push(setTimeout(() => { say("sys", "До конца времени на сегодня 5 минут"); try { conv && conv.sendContextualUpdate("На сегодня у ученика осталось 5 минут. Помоги закончить текущую задачу, коротко подведи итог и вызови save_session."); } catch {} }, msLeft - 5 * 60000));
+    limitTimers.push(setTimeout(() => { if (conv) { say("sys", "Время на сегодня закончилось. Возвращайся завтра!"); userStopped = true; stop(false); } }, Math.max(0, msLeft)));
     await navigator.mediaDevices.getUserMedia({ audio: true });
     const { Conversation } = await import("https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.38.0/+esm");
     conv = await Conversation.startSession({
       signedUrl: signed_url,
+      dynamicVariables: { child_name: kidName, learner_token: learnerToken },
       connectionType: "websocket",
       clientTools: { show_on_screen: showOnScreen, open_notebook: (p) => openNotebook(p && (p.axes === true || p.axes === "true")) },
       onConnect: () => { $("conn").textContent = "на занятии"; pill.classList.add("on"); say("sys", resume ? "Снова на связи" : "Занятие началось"); },
@@ -555,7 +591,7 @@ async function start(resume) {
       onModeChange: ({ mode }) => { conv && (conv._mode = mode); orb.classList.toggle("user", mode !== "speaking"); if (!paused) stateEl.textContent = mode === "speaking" ? "Репетитор говорит" : (muted ? "Микрофон выключен" : "Слушаю тебя"); }
     });
     if (resume && tail) { try { conv.sendContextualUpdate("Это продолжение занятия после обрыва связи. Не здоровайся заново, продолжи с того же места. Последние реплики:\n" + tail); } catch {} }
-    else { lastBoardAt = Date.now(); try { conv.sendContextualUpdate("Правило этого планшета: всё, что ты объясняешь или задаёшь, сразу выводи на доску через show_on_screen — до того, как начнёшь говорить. Каждую новую задачу, формулу, правило, таблицу значений и график — на доску. Когда просишь Арсена что-то решить, записать или построить — открывай ему тетрадь через open_notebook (axes \"true\" для графиков)."); } catch {} retries = 0; startedAt = Date.now(); clearTimeout(breakTimer); breakTimer = setTimeout(() => { try { conv && conv.sendContextualUpdate("Прошло 30 минут занятия. Когда закончите текущую задачу, предложи Арсену короткий перерыв."); } catch {} }, 30 * 60000); }
+    else { lastBoardAt = Date.now(); try { conv.sendContextualUpdate("Правило этого планшета: всё, что ты объясняешь или задаёшь, сразу выводи на доску через show_on_screen — до того, как начнёшь говорить. Каждую новую задачу, формулу, правило, таблицу значений и график — на доску. Когда просишь ученика что-то решить, записать или построить — открывай ему тетрадь через open_notebook (axes \"true\" для графиков)."); } catch {} retries = 0; startedAt = Date.now(); clearTimeout(breakTimer); breakTimer = setTimeout(() => { try { conv && conv.sendContextualUpdate("Прошло 30 минут занятия. Когда закончите текущую задачу, предложи ученику короткий перерыв."); } catch {} }, 30 * 60000); }
     if (!paused) { orb.classList.remove("off"); stage.classList.remove("off"); }
     startBtn.textContent = "Закончить"; startBtn.classList.add("stop");
     muteBtn.disabled = false; pauseBtn.disabled = false; startBtn.disabled = false; animate();
@@ -570,6 +606,7 @@ async function start(resume) {
 }
 async function stop(fromServer, silent) {
   cancelAnimationFrame(raf);
+  if (!silent) { limitTimers.forEach(clearTimeout); limitTimers = []; }
   if (!silent) { clearTimeout(breakTimer); saveTranscript(); }
   const c = conv; conv = null;
   if (c && !fromServer) { try { await c.endSession(); } catch {} }
@@ -587,7 +624,7 @@ function applyPause() { try { conv.setMicMuted(true); conv.setVolume({ volume: 0
 function pauseSession() {
   if (!conv || paused) return;
   paused = true; pauseAt = Date.now(); applyPause();
-  try { conv.sendContextualUpdate("Арсен поставил паузу. Молчи и жди, пока он не вернётся. Не завершай занятие."); } catch {}
+  try { conv.sendContextualUpdate(kidName + " поставил(а) паузу. Молчи и жди, пока он не вернётся. Не завершай занятие."); } catch {}
   pauseBtn.textContent = "Продолжить"; pauseBtn.setAttribute("aria-pressed", "true"); say("sys", "Пауза");
   const tick = () => { const s = Math.round((Date.now() - pauseAt) / 1000); stateEl.textContent = `Пауза · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
   tick(); pauseTimer = setInterval(tick, 1000);
@@ -598,7 +635,7 @@ function resumeSession(quiet) {
   clearPause(); if (!conv) return;
   orb.classList.remove("off"); stage.classList.remove("off");
   try { conv.setVolume({ volume: 1 }); conv.setMicMuted(muted); } catch {}
-  try { conv.sendContextualUpdate("Арсен вернулся после паузы." + (quiet ? "" : " Одной фразой напомни, на чём остановились, и продолжай.")); if (!quiet) conv.sendUserMessage("Я вернулся, продолжаем."); } catch {}
+  try { conv.sendContextualUpdate(kidName + " вернулся(лась) после паузы." + (quiet ? "" : " Одной фразой напомни, на чём остановились, и продолжай.")); if (!quiet) conv.sendUserMessage("Я вернулся, продолжаем."); } catch {}
   say("sys", "Продолжаем"); stateEl.textContent = muted ? "Микрофон выключен" : "Слушаю тебя";
 }
 pauseBtn.addEventListener("click", () => paused ? resumeSession() : pauseSession());
@@ -617,7 +654,7 @@ async function imageToJpeg(file) {
 }
 function sendPhoto(p) {
   try {
-    conv.sendContextualUpdate(`Арсен сфотографировал задание. Распознанный текст:\n<<<\n${p.text}\n>>>`);
+    conv.sendContextualUpdate(`${kidName} сфотографировал(а) задание. Распознанный текст:\n<<<\n${p.text}\n>>>`);
     conv.sendUserMessage("Я сфотографировал задачу. Давай разберём.");
     say("user", "📷 Фото задачи");
   } catch {}
@@ -749,7 +786,7 @@ function exportSheet() {
 let pendingSheet = null;
 function sendSheet(p) {
   try {
-    conv.sendContextualUpdate(`Арсен прислал лист из своей тетради (писал на планшете). Распознанная запись${p.axes ? " (на координатной плоскости, клетка = 1)" : ""}:\n<<<\n${p.text}\n>>>\nСначала одной фразой повтори, что увидел, и уточни, правильно ли прочитал. Потом проверяй по своим правилам: не называй ошибку сразу, а попроси проверить конкретный шаг.`);
+    conv.sendContextualUpdate(`${kidName} прислал(а) лист из своей тетради (писал на планшете). Распознанная запись${p.axes ? " (на координатной плоскости, клетка = 1)" : ""}:\n<<<\n${p.text}\n>>>\nСначала одной фразой повтори, что увидел, и уточни, правильно ли прочитал. Потом проверяй по своим правилам: не называй ошибку сразу, а попроси проверить конкретный шаг.`);
     conv.sendUserMessage("Посмотри, что я написал в тетради.");
     say("user", "✏️ Лист из тетради");
   } catch {}
@@ -775,7 +812,9 @@ async function loadProgress() {
     const j = await call({ action: "history" });
     $("gaps").innerHTML = (j.gaps || []).length ? j.gaps.map(g => `<li><span style="white-space:normal">${esc(g.description)}</span></li>`).join("") : "<li><span>Пробелов нет — отлично!</span></li>";
     $("hist2").innerHTML = (j.sessions || []).length ? j.sessions.map(s => `<li style="flex-direction:column;align-items:flex-start;gap:2px"><b style="font-weight:800">${new Date(s.created_at).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}${s.minutes ? " · " + s.minutes + " мин" : ""}</b><span style="white-space:normal">${esc(s.topic || "")}</span></li>`).join("") : "<li><span>Пока нет занятий</span></li>";
-    $("prog").innerHTML = (j.progress || []).map(p => `<li><span>${esc(p.title)}</span><span class="prog-st ${p.status}">${ST[p.status] || p.status}</span></li>`).join("");
+    if (j.name) setName(j.name);
+    const started = (j.progress || []).filter(p => p.status !== "not_started");
+    $("prog").innerHTML = `<li><span>Начато тем: ${started.length} из ${(j.progress || []).length}${typeof j.minutes_left_today === "number" ? ` · сегодня осталось ${j.minutes_left_today} мин` : ""}</span></li>` + started.map(p => `<li><span>${esc(p.title)}</span><span class="prog-st ${p.status}">${ST[p.status] || p.status}</span></li>`).join("");
   } catch {}
 }
 sb.auth.getSession().then(({ data }) => { if (data.session) loadProgress(); });
