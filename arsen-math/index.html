@@ -243,7 +243,7 @@ button,input{font:inherit;color:inherit}
       <button class="nb-t main" id="nbsend">Проверь</button>
     </div>
   </div>
-  <div class="nb-sheet" id="nbsheet"><div class="nb-diag" id="nbdiag">версия 3 · коснись листа</div><canvas id="nbbg"></canvas><canvas id="nbink"></canvas></div>
+  <div class="nb-sheet" id="nbsheet"><div class="nb-task" id="nbtask" hidden><div class="nb-task-h"><b id="nbtaskt">Задание</b><button class="nb-t" id="nbtasktog" aria-label="Свернуть задание">Свернуть</button></div><div class="nb-task-b" id="nbtaskb"></div></div><div class="nb-diag" id="nbdiag">версия 3 · коснись листа</div><canvas id="nbbg"></canvas><canvas id="nbink"></canvas></div>
 </div>
 
 <style id="chalkboard">
@@ -333,6 +333,11 @@ body{background:
 .nb-t{min-height:52px;padding:0 16px;border-radius:12px;border:2px solid rgba(255,255,255,.4);background:transparent;color:#fff6dc;font:700 17px var(--chalk);cursor:pointer}
 .nb-t.main{background:#ffd76a;border-color:#ffd76a;color:#3c2513;min-width:130px}
 .nb-t:disabled{opacity:.5}
+.nb-task{position:absolute;left:10px;top:10px;z-index:3;max-width:min(62%,560px);background:rgba(47,74,58,.95);color:#f4f1e6;border-radius:8px;padding:8px 12px;max-height:34%;overflow:auto;touch-action:auto;font:600 17px/1.4 Nunito,system-ui,sans-serif;box-shadow:inset 0 0 0 2px rgba(255,255,255,.08)}
+.nb-task-h{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.nb-task-h b{font-size:16px;color:#ffe79a}
+.nb-task-b p{margin:.3em 0}.nb-task-b table{border-collapse:collapse}.nb-task-b td,.nb-task-b th{border:1px solid rgba(255,255,255,.3);padding:2px 8px}
+.nb-task.min .nb-task-b{display:none}
 .nb-sheet{position:relative;flex:1;border-radius:6px;overflow:hidden;background:#fdfcf7;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 .nb-sheet canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .nb,.nb *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -639,6 +644,7 @@ class FsVoiceSession {
   nudge(nbOpen) {
     if (this.closed || this.speech || this.turnAbort || this.isPlaying() || this.mode !== "listening") return;
     if (this.muted || (typeof paused !== "undefined" && paused)) { this.armIdle(); return; }
+    if (!nbOpen && !document.getElementById("nb").hidden) { this.idleTimer = setTimeout(() => this.nudge(true), 75000); return; } // notebook opened after the tutor spoke
     this.nudges = (this.nudges || 0) + 1;
     const hint = nbOpen
       ? "Ученик уже больше минуты работает в тетради и молчит. Одной короткой фразой спроси, как успехи, и напомни нажать «Проверь», когда будет готов. Не подсказывай решение."
@@ -1055,7 +1061,31 @@ document.querySelectorAll(".nb-b").forEach(b => b.addEventListener("click", () =
 $("nbundo").addEventListener("click", () => { active.clear(); strokes.pop(); redraw(); });
 $("nbclear").addEventListener("click", () => { if (!strokes.length) return; const b = $("nbclear"); if (b.dataset.c !== "1") { b.dataset.c = "1"; b.textContent = "Точно?"; setTimeout(() => { b.dataset.c = ""; b.textContent = "Очистить"; }, 2500); return; } b.dataset.c = ""; b.textContent = "Очистить"; strokes = []; redraw(); });
 $("nbgrid").addEventListener("click", () => { axes = !axes; $("nbgrid").textContent = axes ? "Оси: вкл" : "Оси: выкл"; drawBg(); });
-function openNotebook(withAxes) { lastBoardAt = Date.now(); nb.hidden = false; if (withAxes !== undefined) { axes = withAxes; $("nbgrid").textContent = axes ? "Оси: вкл" : "Оси: выкл"; } requestAnimationFrame(sizeCanvases); return "Тетрадь открыта"; }
+// The notebook covers the board, so it shows the current board task at the top and opens only after the tutor has
+// finished saying what to do (the child first sees the task on the board and hears the instruction).
+async function fillNotebookTask() {
+  const s = screens[screens.length - 1], box = $("nbtask");
+  if (!s || !(s.body || s.title)) { box.hidden = true; return; }
+  $("nbtaskt").textContent = s.title || "Задание";
+  try { const { marked, DOMPurify } = await loadLibs(); $("nbtaskb").innerHTML = DOMPurify.sanitize(marked.parse(s.body || "")); }
+  catch { $("nbtaskb").textContent = s.body || ""; }
+  box.classList.remove("min"); $("nbtasktog").textContent = "Свернуть"; box.hidden = false;
+}
+let nbOpenTimer = 0;
+function openNotebook(withAxes) {
+  lastBoardAt = Date.now();
+  if (withAxes !== undefined) { axes = withAxes; $("nbgrid").textContent = axes ? "Оси: вкл" : "Оси: выкл"; }
+  clearTimeout(nbOpenTimer);
+  const t0 = Date.now();
+  const tryOpen = () => {
+    const talking = conv && (conv._mode === "speaking" || conv._mode === "thinking");
+    if (talking && Date.now() - t0 < 25000) { nbOpenTimer = setTimeout(tryOpen, 300); return; }
+    nbOpenTimer = setTimeout(async () => { await fillNotebookTask(); nb.hidden = false; requestAnimationFrame(sizeCanvases); }, 700);
+  };
+  nbOpenTimer = setTimeout(tryOpen, 400);
+  return "Тетрадь откроется, когда ты договоришь";
+}
+document.addEventListener("click", (e) => { if (e.target && e.target.id === "nbtasktog") { const b = $("nbtask"); b.classList.toggle("min"); e.target.textContent = b.classList.contains("min") ? "Показать задание" : "Свернуть"; } });
 $("nbopen").addEventListener("click", () => openNotebook());
 $("nbclose").addEventListener("click", () => { nb.hidden = true; });
 addEventListener("resize", () => { if (!nb.hidden) sizeCanvases(); });
