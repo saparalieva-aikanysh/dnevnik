@@ -421,6 +421,42 @@ async function getMic() {
   }
   throw last;
 }
+// Скорость речи репетитора: 1.2 = на 20% быстрее, тон голоса не меняется
+const SPEED = 1.2;
+// Streaming WSOLA time-stretch: speeds speech up by `rate` without changing pitch.
+class Stretch {
+  constructor(rate) {
+    this.r = rate; this.N = 1024; this.Hs = 512; this.Ha = Math.round(512 * rate); this.d = 192; this.L = this.N - this.Hs;
+    this.win = new Float32Array(this.N); for (let i = 0; i < this.N; i++) this.win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / this.N);
+    this.buf = new Float32Array(0); this.off = 0; this.k = 0; this.prev = -1; this.acc = new Float32Array(this.N);
+  }
+  at(p) { const i = p - this.off; return i >= 0 && i < this.buf.length ? this.buf[i] : 0; }
+  push(x) { const b = new Float32Array(this.buf.length + x.length); b.set(this.buf); b.set(x, this.buf.length); this.buf = b; return this.run(false); }
+  flush() { const o = this.run(true); const tail = this.acc.slice(0, this.Hs); this.acc.fill(0); o.push(tail); return o; }
+  run(final) {
+    const out = [], end = this.off + this.buf.length, { N, Hs, L, d } = this;
+    for (;;) {
+      const nom = this.k * this.Ha;
+      if (final ? nom >= end : nom + d + N > end) break;
+      let best = nom;
+      if (this.prev >= 0) {
+        const nat = this.prev + Hs; let bestScore = -Infinity;
+        for (let p = Math.max(this.off, nom - d); p <= nom + d; p += 2) {
+          let dot = 0, en = 1e-9;
+          for (let i = 0; i < L; i += 2) { const a = this.at(p + i); dot += a * this.at(nat + i); en += a * a; }
+          const s = dot / Math.sqrt(en); if (s > bestScore) { bestScore = s; best = p; }
+        }
+      }
+      for (let i = 0; i < N; i++) this.acc[i] += this.at(best + i) * this.win[i];
+      out.push(this.acc.slice(0, Hs)); this.acc.copyWithin(0, Hs); this.acc.fill(0, N - Hs);
+      this.prev = best; this.k++;
+      const keep = Math.min(this.k * this.Ha - d, this.prev + Hs) - 4;
+      if (keep > this.off) { const cut = Math.min(keep - this.off, this.buf.length); this.buf = this.buf.slice(cut); this.off += cut; }
+    }
+    return out;
+  }
+}
+
 class FsVoiceSession {
   constructor(o) {
     this.o = o; this.token = o.dynamicVariables.learner_token; this.name = o.dynamicVariables.child_name;
@@ -503,7 +539,7 @@ class FsVoiceSession {
     ws.onopen = () => { for (const q of this.ttsQueue) ws.send(q); this.ttsQueue = []; };
     ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; }
       if (m.type === "audio_chunk" && this.activeReqs.has(m.requestId)) this.playChunk(m.audio, m.sampleRate || 24000, m.requestId);
-      else if (m.type === "audio_end" || m.type === "cancelled" || m.type === "error") { this.activeReqs.delete(m.requestId); if (m.type === "error") console.warn("tts", m.message || m.code); } };
+      else if (m.type === "audio_end" || m.type === "cancelled" || m.type === "error") { if (m.type === "audio_end" && this.activeReqs.has(m.requestId)) this.endChunks(m.requestId, m.sampleRate); this.activeReqs.delete(m.requestId); if (m.type === "error") console.warn("tts", m.message || m.code); } };
     ws.onclose = () => { if (this.tts === ws) this.tts = null; };
     return ws;
   }
@@ -521,8 +557,20 @@ class FsVoiceSession {
     const bin = (this.carry[rid] || "") + atob(b64), n = bin.length >> 1;
     this.carry[rid] = bin.length & 1 ? bin[bin.length - 1] : "";
     if (!n) return;
-    const buf = this.ctx.createBuffer(1, n, rate), ch = buf.getChannelData(0);
-    for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v >= 32768) v -= 65536; ch[i] = v / 32768; }
+    const f = new Float32Array(n);
+    for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v >= 32768) v -= 65536; f[i] = v / 32768; }
+    if (SPEED === 1) { this.schedule(f, rate); return; }
+    this.stretchers = this.stretchers || {};
+    const st = this.stretchers[rid] || (this.stretchers[rid] = new Stretch(SPEED));
+    for (const seg of st.push(f)) this.schedule(seg, rate);
+  }
+  endChunks(rid, rate) {
+    const st = this.stretchers && this.stretchers[rid];
+    if (st) { for (const seg of st.flush()) this.schedule(seg, rate || 24000); delete this.stretchers[rid]; }
+  }
+  schedule(f, rate) {
+    if (!f.length) return;
+    const buf = this.ctx.createBuffer(1, f.length, rate); buf.getChannelData(0).set(f);
     const s = this.ctx.createBufferSource(); s.buffer = buf; s.connect(this.out);
     const at = Math.max(this.ctx.currentTime + 0.03, this.playEnd); s.start(at); this.playEnd = at + buf.duration;
     this.sources.add(s); this.setMode("speaking");
@@ -532,7 +580,7 @@ class FsVoiceSession {
   stopAudio() {
     for (const s of this.sources) { try { s.stop(); } catch {} } this.sources.clear(); this.playEnd = 0;
     for (const id of this.activeReqs) { try { this.tts && this.tts.readyState === 1 && this.tts.send(JSON.stringify({ type: "cancel", requestId: id })); } catch {} }
-    this.activeReqs.clear(); this.ttsQueue = []; this.sentBuf = ""; this.carry = {};
+    this.activeReqs.clear(); this.ttsQueue = []; this.sentBuf = ""; this.carry = {}; this.stretchers = {};
   }
   interrupt() { this.stopAudio(); if (this.turnAbort) { this.turnAbort.abort(); this.turnAbort = null; } }
   // ----- brain -----
