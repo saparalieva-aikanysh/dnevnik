@@ -412,6 +412,15 @@ function speakable(t) {
   return t.replace(/\s+/g, " ").trim();
 }
 
+async function getMic() {
+  const tries = [{ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }, { audio: true }];
+  let last;
+  for (let i = 0; i < tries.length; i++) {
+    try { return await navigator.mediaDevices.getUserMedia(tries[i]); }
+    catch (e) { last = e; if (e && (e.name === "NotAllowedError" || e.name === "SecurityError")) throw e; await new Promise(r => setTimeout(r, 400)); }
+  }
+  throw last;
+}
 class FsVoiceSession {
   constructor(o) {
     this.o = o; this.token = o.dynamicVariables.learner_token; this.name = o.dynamicVariables.child_name;
@@ -425,7 +434,7 @@ class FsVoiceSession {
     this.ctx = ctx;
     this.out = ctx.createGain(); this.analyser = ctx.createAnalyser(); this.analyser.fftSize = 512;
     this.out.connect(this.analyser); this.analyser.connect(ctx.destination);
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    this.stream = this.o.stream || await getMic();
     this.src = ctx.createMediaStreamSource(this.stream);
     this.proc = ctx.createScriptProcessor(2048, 1, 1);
     this.proc.onaudioprocess = (e) => this.onAudio(e.inputBuffer.getChannelData(0));
@@ -777,8 +786,9 @@ async function start(resume) {
     const msLeft = new Date(sess.expires_at).getTime() - Date.now();
     if (msLeft > 6 * 60000) limitTimers.push(setTimeout(() => { say("sys", "До конца времени на сегодня 5 минут"); try { conv && conv.sendContextualUpdate("На сегодня у ученика осталось 5 минут. Помоги закончить текущую задачу, коротко подведи итог и вызови save_session."); } catch {} }, msLeft - 5 * 60000));
     limitTimers.push(setTimeout(() => { if (conv) { say("sys", "Время на сегодня закончилось. Возвращайся завтра!"); userStopped = true; stop(false); } }, Math.max(0, msLeft)));
-    await navigator.mediaDevices.getUserMedia({ audio: true });
+    const micStream = await getMic();
     conv = await Conversation.startSession({
+      stream: micStream,
       dynamicVariables: { child_name: kidName, learner_token: learnerToken },
       clientTools: { show_on_screen: showOnScreen, open_notebook: (p) => openNotebook(p && (p.axes === true || p.axes === "true")) },
       onConnect: () => { $("conn").textContent = "на занятии"; pill.classList.add("on"); say("sys", resume ? "Снова на связи" : "Занятие началось"); },
@@ -797,8 +807,12 @@ async function start(resume) {
     if (pendingSheet && !resume) { const p = pendingSheet; pendingSheet = null; sendSheet(p); }
   } catch (e) {
     startBtn.disabled = false; conv = null;
-    stateEl.textContent = e && e.name === "NotAllowedError" ? "Разреши доступ к микрофону" : "Не удалось подключиться";
-    say("sys", String(e && e.message || e));
+    const n = e && e.name;
+    stateEl.textContent = n === "NotAllowedError" || n === "SecurityError" ? "Разреши доступ к микрофону"
+      : n === "NotReadableError" || n === "AbortError" ? "Микрофон занят другой программой — закрой звонок и нажми ещё раз"
+      : n === "NotFoundError" || n === "OverconstrainedError" ? "Микрофон не найден"
+      : "Не удалось подключиться — нажми ещё раз";
+    say("sys", "Причина: " + (n ? n + " — " : "") + String(e && e.message || e));
   }
 }
 async function stop(fromServer, silent) {
